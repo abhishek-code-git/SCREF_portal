@@ -25,9 +25,9 @@ insert into public.students(id, school_id, class_id, full_name, roll_no, parent_
 insert into public.attendance_records(id, school_id, class_id, student_id, att_date, status) values
   ('77000000-0000-0000-0000-000000000001', '74000000-0000-0000-0000-000000000001', '75000000-0000-0000-0000-000000000001', '76000000-0000-0000-0000-000000000001', current_date, 'present');
 insert into public.memberships(user_id, master_franchise_id, role) values
-  ('78000000-0000-0000-0000-000000000001', '71000000-0000-0000-0000-000000000001', 'franchise_owner'),
-  ('78000000-0000-0000-0000-000000000002', '71000000-0000-0000-0000-000000000002', 'franchise_owner'),
-  ('78000000-0000-0000-0000-000000000003', '71000000-0000-0000-0000-000000000003', 'franchise_owner'),
+  ('78000000-0000-0000-0000-000000000001', '71000000-0000-0000-0000-000000000001', 'master_franchise_owner'),
+  ('78000000-0000-0000-0000-000000000002', '71000000-0000-0000-0000-000000000002', 'master_franchise_owner'),
+  ('78000000-0000-0000-0000-000000000003', '71000000-0000-0000-0000-000000000003', 'master_franchise_owner'),
   ('78000000-0000-0000-0000-000000000004', '73000000-0000-0000-0000-000000000001', 'franchise_owner'),
   ('78000000-0000-0000-0000-000000000005', null, 'central_super_admin');
 create temp table master_test_results(test text, outcome text) on commit drop;
@@ -119,7 +119,7 @@ do $$ begin
   delete from public.memberships where user_id = '79000000-0000-0000-0000-000000000002' and school_id = '74000000-0000-0000-0000-000000000001';
   insert into master_test_results values ('Master can remove principal in own network', case when found then 'PASS' else 'FAIL' end);
   begin
-    insert into public.memberships(user_id, master_franchise_id, role) values ('79000000-0000-0000-0000-000000000003', '71000000-0000-0000-0000-000000000001', 'franchise_owner');
+    insert into public.memberships(user_id, master_franchise_id, role) values ('79000000-0000-0000-0000-000000000003', '71000000-0000-0000-0000-000000000001', 'master_franchise_owner');
     insert into master_test_results values ('Master cannot grant master-level ownership', 'FAIL');
   exception when insufficient_privilege or check_violation then insert into master_test_results values ('Master cannot grant master-level ownership', 'PASS'); end;
   begin

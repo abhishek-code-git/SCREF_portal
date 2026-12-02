@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Lock } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
@@ -26,21 +26,22 @@ export function FranchiseSettingsPage() {
   });
   const getNet = (key: string) => settingsQuery.data?.find((s) => s.setting_key === key)?.setting_value ?? "";
 
-  const [phone, setPhone] = useState(ownedMeta?.phone ?? "");
-  const [email, setEmail] = useState(ownedMeta?.email ?? "");
-  const [address, setAddress] = useState(ownedMeta?.address ?? "");
-  const [city, setCity] = useState(ownedMeta?.city ?? "");
-  const [state, setState] = useState(ownedMeta?.state ?? "");
-  const [ownerName, setOwnerName] = useState(ownedMeta?.owner_name ?? "");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [address, setAddress] = useState("");
+  const [city, setCity] = useState("");
+  const [state, setState] = useState("");
+  const [ownerName, setOwnerName] = useState("");
   const [busy, setBusy] = useState(false);
-  const [loaded, setLoaded] = useState(false);
 
-  if (ownedMeta && !loaded) {
-    setPhone(ownedMeta.phone); setEmail(ownedMeta.email);
-    setAddress(ownedMeta.address); setCity(ownedMeta.city);
-    setState(ownedMeta.state); setOwnerName(ownedMeta.owner_name);
-    setLoaded(true);
-  }
+  useEffect(() => {
+    setPhone(ownedMeta?.phone ?? "");
+    setEmail(ownedMeta?.email ?? "");
+    setAddress(ownedMeta?.address ?? "");
+    setCity(ownedMeta?.city ?? "");
+    setState(ownedMeta?.state ?? "");
+    setOwnerName(ownedMeta?.owner_name ?? "");
+  }, [ownedMeta]);
 
   const handleSave = async () => {
     setBusy(true);

@@ -1,131 +1,122 @@
 "use client";
 
-import { CalendarClock, Save, Send } from "lucide-react";
 import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Save, Send } from "lucide-react";
 import { toast } from "sonner";
-import { AppShell, DemoBadge } from "@/components/app-shell";
+import { AppShell } from "@/components/app-shell";
+import { Panel, Pill, ReadOnlyBanner } from "@/components/kit";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { announcements } from "@/lib/demo-data";
+import { useSchoolContext, useSchoolWritable } from "@/hooks/use-school";
+import { supabase } from "@/integrations/supabase/client";
+
+type LogRow = { id: string; channel: string; audience: string; subject: string; message: string; status: string; provider_note: string; created_at: string };
 
 export function CommunicationPage() {
+  const { activeSchool, ready, error } = useSchoolContext();
+  const { isWritable } = useSchoolWritable(activeSchool?.id);
+  const queryClient = useQueryClient();
+
+  const [channel, setChannel] = useState<"in_app" | "sms" | "whatsapp" | "email">("in_app");
+  const [audience, setAudience] = useState("parents");
+  const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
 
+  const logsQuery = useQuery<LogRow[], Error>({
+    queryKey: ["communication-logs", activeSchool?.id],
+    enabled: !!activeSchool,
+    queryFn: async () => {
+      const { data, error: e } = await supabase.from("communication_logs").select("id,channel,audience,subject,message,status,provider_note,created_at").eq("school_id", activeSchool!.id).order("created_at", { ascending: false }).limit(50);
+      if (e) throw e;
+      return (data ?? []) as LogRow[];
+    },
+  });
+
+  const dispatchMut = useMutation({
+    mutationFn: async (mode: "draft" | "send") => {
+      const { data: session } = await supabase.auth.getSession();
+      const token = session.session?.access_token;
+      if (!token) throw new Error("Session expired.");
+      const res = await fetch("/api/communication/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ school_id: activeSchool!.id, channel, audience, subject, message, mode }),
+      });
+      const json = await res.json().catch(() => ({})) as { error?: string; log?: LogRow };
+      if (!res.ok) throw new Error(json.error ?? "Unable to save message.");
+      return json.log;
+    },
+    onSuccess: async (log) => {
+      setSubject("");
+      setMessage("");
+      toast.success(log?.status === "queued" ? "Saved as queued (external provider credentials not configured)." : log?.status === "draft" ? "Draft saved." : "Message dispatched.");
+      await queryClient.invalidateQueries({ queryKey: ["communication-logs", activeSchool?.id] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  if (!ready) return <AppShell title="Communication"><div className="surface-panel h-40 animate-pulse" /></AppShell>;
+  if (error) return <AppShell title="Communication"><Panel title="Access unavailable">{error}</Panel></AppShell>;
+  if (!activeSchool) return <AppShell title="Communication"><Panel title="No school selected">Select a school workspace.</Panel></AppShell>;
+
   return (
-    <AppShell
-      title="Communication Centre"
-      subtitle="Announcements, notifications, SMS and email for your centre."
-      actions={<DemoBadge />}
-    >
-      <div className="grid gap-4 lg:grid-cols-[1fr_1fr]">
-        <section className="surface-panel p-5">
-          <p className="text-sm font-semibold">New announcement</p>
-          <p className="text-xs text-muted-foreground">
-            Choose an audience, write the notice and send or schedule it.
-          </p>
-
-          <div className="mt-6 space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label>Audience</Label>
-                <Select defaultValue="parents">
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="parents">Parents</SelectItem>
-                    <SelectItem value="students">Students</SelectItem>
-                    <SelectItem value="teachers">Teachers</SelectItem>
-                    <SelectItem value="staff">All staff</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label>Class</Label>
-                <Select defaultValue="all">
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All classes</SelectItem>
-                    <SelectItem value="primary">Nursery – Class 5</SelectItem>
-                    <SelectItem value="middle">Class 6 – 8</SelectItem>
-                    <SelectItem value="senior">Class 9 – 12</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="msg">Message</Label>
-              <Textarea
-                id="msg"
-                rows={7}
-                placeholder="Write announcement…"
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-              />
-              <p className="text-xs text-muted-foreground">
-                Delivered through in-app notification, SMS and email.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              <Button variant="outline" onClick={() => toast.success("Draft saved")}>
-                <Save className="mr-2 h-4 w-4" /> Save draft
-              </Button>
-              <Button variant="outline" onClick={() => toast.success("Announcement scheduled")}>
-                <CalendarClock className="mr-2 h-4 w-4" /> Schedule
-              </Button>
-              <Button
-                onClick={() =>
-                  message.trim()
-                    ? toast.success("Announcement sent to selected audience")
-                    : toast.error("Write a message first")
-                }
-              >
-                <Send className="mr-2 h-4 w-4" /> Send
-              </Button>
-            </div>
-          </div>
-        </section>
-
-        <section className="surface-panel overflow-hidden">
-          <div className="border-b border-border p-5">
-            <p className="text-sm font-semibold">Recent communication</p>
-            <p className="text-xs text-muted-foreground">Sent, scheduled and drafted notices</p>
-          </div>
-          <ul className="divide-y divide-border">
-            {announcements.map((a) => (
-              <li key={a.title} className="flex items-start justify-between gap-4 p-5">
-                <div>
-                  <p className="text-sm font-medium">{a.title}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">{a.audience}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">{a.date}</p>
+    <AppShell title="Communication Centre" subtitle={`${activeSchool.name} · In-app, SMS, WhatsApp & Email`}>
+      <div className="space-y-6">
+        {!isWritable && <ReadOnlyBanner visible />}
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Panel title="Compose message" subtitle="External SMS/WhatsApp/Email channels queue cleanly until provider keys are set in environment.">
+            <div className="space-y-4">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1"><Label>Channel</Label>
+                  <select value={channel} onChange={(e) => setChannel(e.target.value as typeof channel)} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" disabled={!isWritable}>
+                    <option value="in_app">In-App</option>
+                    <option value="sms">SMS</option>
+                    <option value="whatsapp">WhatsApp</option>
+                    <option value="email">Email</option>
+                  </select>
                 </div>
-                <span
-                  className={
-                    a.status === "Sent"
-                      ? "shrink-0 rounded-full bg-navy-soft px-2.5 py-1 text-[11px] font-semibold text-navy"
-                      : a.status === "Scheduled"
-                        ? "shrink-0 rounded-full bg-crimson-soft px-2.5 py-1 text-[11px] font-semibold text-destructive"
-                        : "shrink-0 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-semibold text-muted-foreground"
-                  }
-                >
-                  {a.status}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
+                <div className="space-y-1"><Label>Audience</Label>
+                  <select value={audience} onChange={(e) => setAudience(e.target.value)} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" disabled={!isWritable}>
+                    <option value="parents">Parents</option>
+                    <option value="students">Students</option>
+                    <option value="teachers">Teachers</option>
+                    <option value="all_staff">All staff</option>
+                  </select>
+                </div>
+              </div>
+              <div className="space-y-1"><Label>Subject (optional)</Label><Input value={subject} onChange={(e) => setSubject(e.target.value)} disabled={!isWritable} /></div>
+              <div className="space-y-1"><Label>Message</Label><Textarea rows={5} value={message} onChange={(e) => setMessage(e.target.value)} disabled={!isWritable} /></div>
+              {isWritable && (
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="outline" disabled={dispatchMut.isPending || !message.trim()} onClick={() => dispatchMut.mutate("draft")}><Save className="mr-1 h-4 w-4" />Save draft</Button>
+                  <Button disabled={dispatchMut.isPending || !message.trim()} onClick={() => dispatchMut.mutate("send")}><Send className="mr-1 h-4 w-4" />Send</Button>
+                </div>
+              )}
+            </div>
+          </Panel>
+
+          <Panel title="Communication log">
+            {logsQuery.isPending ? <p className="text-sm text-muted-foreground">Loading logs…</p> : (logsQuery.data?.length ?? 0) === 0 ? (
+              <p className="py-8 text-center text-sm text-muted-foreground">No messages logged yet.</p>
+            ) : (
+              <ul className="divide-y divide-border">
+                {logsQuery.data!.map((log) => (
+                  <li key={log.id} className="space-y-1 py-3 text-sm">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-medium">{log.subject || log.channel.toUpperCase()} · {log.audience}</span>
+                      <Pill tone={log.status === "sent" ? "navy" : log.status === "failed" ? "red" : "muted"}>{log.status}</Pill>
+                    </div>
+                    <p className="text-xs text-muted-foreground">{log.message}</p>
+                    {log.provider_note && <p className="text-[11px] text-muted-foreground">{log.provider_note}</p>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+        </div>
       </div>
     </AppShell>
   );

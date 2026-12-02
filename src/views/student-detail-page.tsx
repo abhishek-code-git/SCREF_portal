@@ -228,6 +228,11 @@ export function StudentDetailPage({ studentId }: { studentId: string }) {
       actions={
         student && (
           <div className="flex flex-wrap gap-2">
+            <Button asChild size="sm" variant="outline">
+              <Link href={`/students/${student.id}/report-card`}>
+                <Printer className="mr-1.5 h-4 w-4" /> Report Card
+              </Link>
+            </Button>
             {data?.tc ? (
               <Button asChild size="sm">
                 <Link href={`/students/${student.id}/transfer-certificate`}>

@@ -34,7 +34,8 @@ const statusLabel = (s: string) => s === "onboarding" ? "Pending" : s === "rejec
 
 export function FranchiseSchoolsPage() {
   const router = useRouter();
-  const { franchiseId, schools, readOnly, preview, loading, error, refresh, defaultAcademicYear, scope } = useFranchiseScope();
+  const { franchiseId, schools, readOnly, preview, loading, error, refresh, defaultAcademicYear, scope, user } = useFranchiseScope();
+  const qPreview = preview ? `?franchiseId=${encodeURIComponent(franchiseId)}` : "";
   const { setActiveMembership, setActiveSchool, memberships } = useSchoolContext();
   const [q, setQ] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
@@ -91,6 +92,7 @@ export function FranchiseSchoolsPage() {
         academic_year: formYear.trim() || defaultAcademicYear,
         franchise_id: franchiseId,
         status: "onboarding",
+        ...(user?.id ? { created_by: user.id } : {}),
       });
       if (e) throw e;
       toast.success("School request submitted for onboarding approval.");
@@ -210,7 +212,7 @@ export function FranchiseSchoolsPage() {
                     {school.status === "rejected" && !readOnly && (
                       <Button variant="outline" size="sm" onClick={() => openEdit(school)}><RefreshCw className="mr-1 h-3.5 w-3.5" />Edit & resubmit</Button>
                     )}
-                    <Button variant="ghost" size="sm" asChild><Link href={`/franchise/schools/${school.school_id}`}>Details</Link></Button>
+                    <Button variant="ghost" size="sm" asChild><Link href={`/franchise/schools/${school.school_id}${qPreview}`}>Details</Link></Button>
                   </div>
                 </article>
               ))}

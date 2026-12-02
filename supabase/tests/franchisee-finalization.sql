@@ -46,7 +46,7 @@ insert into public.memberships (user_id, franchise_id, role) values
   ('84000000-0000-0000-0000-000000000010', '82000000-0000-0000-0000-000000000005', 'franchise_owner');
 
 insert into public.memberships (user_id, master_franchise_id, role) values
-  ('84000000-0000-0000-0000-000000000003', '80000000-0000-0000-0000-000000000001', 'franchise_owner');
+  ('84000000-0000-0000-0000-000000000003', '80000000-0000-0000-0000-000000000001', 'master_franchise_owner');
 
 insert into public.memberships (user_id, school_id, role) values
   ('84000000-0000-0000-0000-000000000004', null, 'central_super_admin'),

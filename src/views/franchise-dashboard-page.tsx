@@ -57,6 +57,7 @@ export function FranchiseDashboard() {
   const ctx = useFranchiseScope();
   const { setActiveMembership, setActiveSchool, memberships } = useSchoolContext();
   const { franchiseId, scope, overview, readOnly, preview, loading, error } = ctx;
+  const qPreview = preview ? `?franchiseId=${encodeURIComponent(franchiseId)}` : "";
 
   const comparisonQuery = useQuery<Comparison[], Error>({
     queryKey: ["franchise-school-comparison", franchiseId],
@@ -172,7 +173,7 @@ export function FranchiseDashboard() {
                     <p className="mt-0.5 text-muted-foreground">{item.detail}</p>
                   </div>
                   <Button variant="outline" size="sm" onClick={() => {
-                    if (item.kind === "school_declined" || item.kind === "school_pending_approval") router.push(`/franchise/schools/${item.school_id}`);
+                    if (item.kind === "school_declined" || item.kind === "school_pending_approval") router.push(`/franchise/schools/${item.school_id}${qPreview}`);
                     else openSchool(item.school_id);
                   }}>View</Button>
                 </li>
@@ -260,7 +261,7 @@ export function FranchiseDashboard() {
               ].map((link) => {
                 const Icon = link.icon;
                 return (
-                  <Link key={link.to} href={link.to} className="surface-panel flex items-center gap-3 rounded-lg p-4 transition-colors hover:bg-secondary">
+                  <Link key={link.to} href={`${link.to}${qPreview}`} className="surface-panel flex items-center gap-3 rounded-lg p-4 transition-colors hover:bg-secondary">
                     <Icon className="h-5 w-5 shrink-0 text-muted-foreground" />
                     <div>
                       <p className="text-sm font-medium">{link.label}</p>

@@ -1,28 +1,37 @@
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
+  Baby,
   Bell,
   BookOpen,
+  Bus,
   Calendar,
+  CalendarOff,
   ChevronLeft,
   ClipboardCheck,
   ClipboardList,
+  Fingerprint,
+  HeartHandshake,
   ShieldAlert,
   GraduationCap,
+  IndianRupee,
   LayoutDashboard,
   LifeBuoy,
   LogOut,
   Megaphone,
   Menu,
+  MessageSquare,
   Network,
+  Palette,
   PenLine,
   PieChart,
   Settings,
+  Sparkles,
   UserCircle2,
   UserCog,
   Users,
 } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { BrandLockup } from "@/components/brand";
 import { ReadOnlyBanner } from "@/components/kit";
@@ -56,16 +65,23 @@ type NavGroup = { group: string; items: NavLeaf[] };
 
 const schoolNav: NavGroup[] = [
   {
-    group: "School",
+    group: "Centre Director",
     items: [
       { label: "Overview", to: "/principal", icon: LayoutDashboard },
-      { label: "Classes & Timetable", to: "/classes", icon: Calendar },
-      { label: "Students", to: "/students", icon: GraduationCap },
-      { label: "Teachers & Staff", to: "/staff", icon: UserCog },
-      { label: "Attendance", to: "/attendance", icon: ClipboardCheck },
-      { label: "Exams & Results", to: "/exams", icon: PenLine },
-      { label: "Notices", to: "/notices", icon: Megaphone },
+      { label: "Classrooms & Age Groups", to: "/classes", icon: Calendar },
+      { label: "Children", to: "/students", icon: Baby },
       { label: "Admissions", to: "/admissions", icon: Network },
+      { label: "Curriculum & Activities", to: "/activities", icon: Palette },
+      { label: "Child Development", to: "/development", icon: Sparkles },
+      { label: "Operations & Safety", to: "/operations", icon: ShieldAlert },
+      { label: "Attendance & Pickup", to: "/attendance", icon: ClipboardCheck },
+      { label: "Staff & Teachers", to: "/staff", icon: UserCog },
+      { label: "Parents & Updates", to: "/parents", icon: Users },
+      { label: "Communication", to: "/communication", icon: MessageSquare },
+      { label: "Notices", to: "/notices", icon: Megaphone },
+      { label: "Fees & Finance", to: "/finance", icon: IndianRupee },
+      { label: "Leaves", to: "/leaves", icon: CalendarOff },
+      { label: "Biometric", to: "/attendance/biometric", icon: Fingerprint },
       { label: "Reports", to: "/reports", icon: PieChart },
       { label: "Settings", to: "/settings", icon: Settings },
       { label: "Support", to: "/support", icon: LifeBuoy },
@@ -122,20 +138,22 @@ const masterNav: NavGroup[] = [
 
 const teacherNav: NavGroup[] = [
   {
-    group: "Teaching",
+    group: "Classroom",
     items: [
       { label: "Today", to: "/teacher", icon: LayoutDashboard },
-      { label: "My Classes", to: "/teacher/classes", icon: Users },
-      { label: "Timetable", to: "/teacher/timetable", icon: Calendar },
-      { label: "Attendance", to: "/teacher/attendance", icon: ClipboardCheck },
-      { label: "Homework", to: "/teacher/homework", icon: BookOpen },
-      { label: "Marks", to: "/teacher/marks", icon: PenLine },
+      { label: "My Classrooms", to: "/teacher/classes", icon: Users },
+      { label: "Attendance & Pickup", to: "/teacher/attendance", icon: ClipboardCheck },
+      { label: "Daily Activities", to: "/teacher/activities", icon: Palette },
+      { label: "Daily Care Log", to: "/teacher/care", icon: HeartHandshake },
+      { label: "Child Development", to: "/teacher/development", icon: Sparkles },
+      { label: "Parent Updates", to: "/teacher/updates", icon: MessageSquare },
       { label: "Notices", to: "/teacher/notices", icon: Megaphone },
     ],
   },
   {
     group: "More",
     items: [
+      { label: "Leaves", to: "/leaves", icon: CalendarOff },
       { label: "Support", to: "/support", icon: LifeBuoy },
       { label: "Settings", to: "/settings", icon: Settings },
     ],
@@ -164,20 +182,36 @@ const schoolRoutePrefixes = [
   "/principal",
   "/classes",
   "/students",
+  "/activities",
+  "/development",
+  "/operations",
   "/staff",
   "/attendance",
   "/exams",
   "/notices",
   "/admissions",
+  "/finance",
+  "/parents",
+  "/transport",
+  "/communication",
+  "/leaves",
   "/reports",
   "/settings",
   "/support",
 ];
 
-const sampleDataRoutes = new Set(["/parents", "/finance", "/communication"]);
+const sampleDataRoutes = new Set<string>();
 
 function NavList({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: (() => void) | undefined }) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const previewMasterId = searchParams.get("masterFranchiseId");
+  const previewFranchiseId = searchParams.get("franchiseId");
+  const withPreviewQuery = (to: string) => {
+    if (to.startsWith("/master/") && previewMasterId) return `${to}?masterFranchiseId=${encodeURIComponent(previewMasterId)}`;
+    if (to.startsWith("/franchise/") && previewFranchiseId) return `${to}?franchiseId=${encodeURIComponent(previewFranchiseId)}`;
+    return to;
+  };
   const { activeRole, activeSchool, memberships, masterMemberships, activeMasterFranchiseId } = useSchoolContext();
   const isMasterRoute = pathname === "/master" || pathname.startsWith("/master/");
   const isSchoolRoute = schoolRoutePrefixes.some((p) => pathname === p || pathname.startsWith(`${p}/`));
@@ -185,14 +219,18 @@ function NavList({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: (
   const masterMembership = masterMemberships.find((membership) => membership.master_franchise_id === activeMasterFranchiseId);
   const routeRole = isCentralRole(activeRole)
     ? activeRole
-    : ((pathname.startsWith("/franchise/") && memberships.some((membership) => membership.role === "franchise_owner")) || (isMasterRoute && masterMembership) || (hasFranchiseScope && isSchoolRoute && activeSchool && !activeRole))
+    : (pathname.startsWith("/franchise/") && memberships.some((membership) => membership.role === "franchise_owner" || membership.role === "master_franchise_owner"))
       ? "franchise_owner"
-      : activeRole;
+      : (isMasterRoute && masterMembership)
+        ? "master_franchise_owner"
+        : (hasFranchiseScope && isSchoolRoute && activeSchool && !activeRole)
+          ? "franchise_owner"
+          : activeRole;
   const sourceNav = isCentralRole(routeRole)
     ? (isSchoolRoute && activeSchool
         ? [{ group: "Central", items: [{ label: "Network Overview", to: "/dashboard", icon: LayoutDashboard }] }, ...schoolNav]
         : centralNav)
-    : isMasterRoute && masterMembership
+    : (isMasterRoute && masterMembership) || routeRole === "master_franchise_owner"
       ? masterNav
     : routeRole === "franchise_owner"
       ? (isSchoolRoute && activeSchool && !pathname.startsWith("/franchise/")
@@ -254,7 +292,7 @@ function NavList({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: (
               return (
                 <li key={item.label}>
                   <Link
-                    href={item.to}
+                    href={withPreviewQuery(item.to)}
                     {...(onNavigate ? { onClick: onNavigate } : {})}
                     className={cn(
                       base,
@@ -304,7 +342,9 @@ function SidebarInner({
         )}
       </div>
 
-      <NavList collapsed={collapsed} onNavigate={onNavigate} />
+      <Suspense fallback={<div className="flex-1" />}>
+        <NavList collapsed={collapsed} onNavigate={onNavigate} />
+      </Suspense>
 
       <div className="border-t border-sidebar-border p-3">
         <SidebarCentreCard collapsed={collapsed} />
@@ -408,8 +448,8 @@ export function AppShell({
   const routeRole = isMasterRoute && centralMembership
     ? centralMembership.role
     : isMasterRoute && routeMasterMembership
-      ? "franchise_owner"
-      : isFranchiseRoute && memberships.some((membership) => membership.role === "franchise_owner" || isCentralRole(membership.role))
+      ? "master_franchise_owner"
+      : isFranchiseRoute && memberships.some((membership) => membership.role === "franchise_owner" || membership.role === "master_franchise_owner" || isCentralRole(membership.role))
     ? (memberships.find((m) => isCentralRole(m.role))?.role ?? "franchise_owner")
     : hasFranchiseScope && isSchoolRoute && activeSchool && !activeRole
       ? "franchise_owner"
@@ -562,7 +602,7 @@ export function AppShell({
         {(isCentralRole(routeRole)
           ? mobileItems
           : routeRole === "teacher"
-          ? [{ label: "Today", to: "/teacher" as const, icon: LayoutDashboard }, { label: "Classes", to: "/teacher/classes" as const, icon: Users }, { label: "Attendance", to: "/teacher/attendance" as const, icon: ClipboardCheck }, { label: "Homework", to: "/teacher/homework" as const, icon: BookOpen }]
+          ? [{ label: "Today", to: "/teacher" as const, icon: LayoutDashboard }, { label: "Classrooms", to: "/teacher/classes" as const, icon: Users }, { label: "Attendance", to: "/teacher/attendance" as const, icon: ClipboardCheck }, { label: "Activities", to: "/teacher/activities" as const, icon: Palette }]
           : mobileItems
         ).map((item) => {
           const Icon = item.icon;

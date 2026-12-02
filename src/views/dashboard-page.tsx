@@ -57,6 +57,20 @@ export function Dashboard() {
     },
   });
 
+  const auditQuery = useQuery<Array<{ id: string; action: string; entity_table: string; created_at: string }>, Error>({
+    queryKey: ["central-recent-audit"],
+    enabled: isCentralRole(activeRole),
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("central_admin_audit_logs")
+        .select("id,action,entity_table,created_at")
+        .order("created_at", { ascending: false })
+        .limit(6);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
   useEffect(() => {
     let cancelled = false;
     setCounts(null);
@@ -104,6 +118,13 @@ export function Dashboard() {
           </section>
           {!networkQuery.error && !networkQuery.isPending && <section className="grid gap-5 xl:grid-cols-2"><div className="surface-panel p-5"><h2 className="font-display font-semibold">Getting started</h2><ol className="mt-3 space-y-2 text-sm text-muted-foreground">{[["Create a master franchise", setupQuery.data?.masters, "/admin/master-franchises"], ["Add territories", setupQuery.data?.territories, "/admin/master-franchises"], ["Create a franchise", setupQuery.data?.franchises, "/admin/franchises"], ["Create or link a school", setupQuery.data?.linkedSchools, "/admin/schools"], ["Invite franchise owners", setupQuery.data?.owners, "/admin/users"]].map(([label, count, href], index) => <li key={String(label)} className="flex items-center justify-between gap-3"><span>{index + 1}. {String(label)} {count ? "✓" : ""}</span>{!count && <Link className="text-primary hover:underline" href={String(href)}>Open</Link>}</li>)}</ol></div><div className="surface-panel p-5"><h2 className="font-display font-semibold">Needs attention</h2>{setupQuery.isPending ? <p className="mt-3 text-sm text-muted-foreground">Checking network records…</p> : <div className="mt-3 space-y-2 text-sm text-muted-foreground">{[[setupQuery.data?.pending, "Pending approvals", "/admin/onboarding"], [setupQuery.data?.unassigned, "Schools without a franchise", "/admin/schools"], [setupQuery.data?.ownerless, "Networks without an owner", "/admin/franchises"], [setupQuery.data?.suspended, "Inactive schools", "/admin/schools"]].filter(([count]) => !!count).map(([count, label, href]) => <p key={String(label)}><Link className="text-primary hover:underline" href={String(href)}>{count} {String(label)}</Link></p>)}{!setupQuery.data?.pending && !setupQuery.data?.unassigned && !setupQuery.data?.ownerless && !setupQuery.data?.suspended && <p>No actions need attention.</p>}</div>}</div></section>}
           <section className="surface-panel space-y-4 p-5"><div><h2 className="font-display font-semibold">Network management</h2><p className="mt-1 text-sm text-muted-foreground">Manage database-backed master franchise and franchise records, owners, territories, school links, and access status.</p></div><div className="flex flex-wrap gap-3"><Link href="/admin/master-franchises" className="inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground">Manage master franchises</Link><Link href="/admin/franchises" className="inline-flex h-9 items-center rounded-md border px-4 text-sm font-medium">Manage franchises</Link><Link href="/admin/schools" className="inline-flex h-9 items-center rounded-md border px-4 text-sm font-medium">Manage schools</Link></div></section>
+          <section className="surface-panel p-5">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="font-display font-semibold">Recent administrative activity</h2>
+              <Link href="/admin/audit" className="text-xs font-medium text-primary hover:underline">View all logs</Link>
+            </div>
+            {auditQuery.isPending ? <p className="mt-3 text-sm text-muted-foreground">Loading recent activity…</p> : (auditQuery.data?.length ?? 0) === 0 ? <p className="mt-3 text-sm text-muted-foreground">No administrative events recorded yet.</p> : <ul className="mt-3 divide-y divide-border">{auditQuery.data!.map((item) => <li key={item.id} className="flex items-center justify-between gap-3 py-2 text-sm"><span className="capitalize">{item.action.replaceAll("_", " ")} · {item.entity_table.replaceAll("_", " ")}</span><time className="text-xs text-muted-foreground">{new Date(item.created_at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</time></li>)}</ul>}
+          </section>
         </div>
       </AppShell>
     );

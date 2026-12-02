@@ -1,6 +1,12 @@
 # Role × Table Permission Matrix
 
-Derived directly from the active Postgres RLS policies and `SECURITY DEFINER` RPCs in `supabase/migrations/` through `20261124000003_franchisee_finalization.sql`.
+Derived directly from the active Postgres RLS policies and `SECURITY DEFINER` RPCs in `supabase/migrations/` through `20261126000002_master_franchise_owner_role_model.sql`.
+
+## Role-to-Organization Scope Mapping
+- `central_super_admin`, `central_ops_admin`: Global scope (`school_id`, `franchise_id`, `master_franchise_id` all `NULL`).
+- `master_franchise_owner`: Master Franchise scope (`master_franchise_id` NOT NULL; `franchise_id` and `school_id` NULL).
+- `franchise_owner`: Franchise scope (`franchise_id` NOT NULL, or legacy school-scoped; `master_franchise_id` NULL).
+- `school_principal`, `admissions_staff`, `teacher`, `accountant`, `transport_manager`, `parent`, `student`: School scope (`school_id` NOT NULL; `franchise_id` and `master_franchise_id` NULL).
 
 Legend:
 - `Y` = Allowed

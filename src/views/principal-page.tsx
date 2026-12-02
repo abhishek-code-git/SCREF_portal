@@ -4,12 +4,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
   ArrowRight,
+  Baby,
   CalendarCheck,
-  GraduationCap,
-  Megaphone,
+  Palette,
   Plus,
+  ShieldAlert,
+  Sparkles,
   Trash2,
-  Users,
 } from "lucide-react";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
@@ -21,20 +22,19 @@ import { Input } from "@/components/ui/input";
 import { useSchoolContext, useSchoolWritable } from "@/hooks/use-school";
 import { supabase } from "@/integrations/supabase/client";
 
-type OverviewRow = {
-  class_count: number;
-  student_count: number;
-  teacher_count: number;
-  attendance_today_marked: number;
-  attendance_today_present: number;
-  classes_without_attendance_today: number;
-  classes_without_class_teacher: number;
-  classes_without_timetable: number;
-  exams_open_for_marks: number;
-  exams_ready_to_publish: number;
-  enquiries_total: number;
-  enquiries_followup_due: number;
-  notices_last_7_days: number;
+type PreschoolOverview = {
+  enrolled_children: number;
+  present_today: number;
+  absent_or_late_today: number;
+  total_teachers: number;
+  admissions_enquiries: number;
+  outstanding_fees_inr: number;
+  activities_total_today: number;
+  activities_completed_today: number;
+  pending_parent_requests: number;
+  open_incidents: number;
+  pending_parent_updates: number;
+  pending_leaves: number;
 };
 
 type Task = { id: string; title: string; done: boolean; due_date: string | null };
@@ -64,9 +64,7 @@ function PrincipalTasks({ schoolId, isWritable }: { schoolId: string; isWritable
 
   const addMutation = useMutation({
     mutationFn: async () => {
-      const { error } = await supabase
-        .from("principal_tasks")
-        .insert({ title: title.trim(), due_date: dueDate || null });
+      const { error } = await supabase.from("principal_tasks").insert({ title: title.trim(), due_date: dueDate || null });
       if (error) throw error;
     },
     onSuccess: async () => {
@@ -80,10 +78,7 @@ function PrincipalTasks({ schoolId, isWritable }: { schoolId: string; isWritable
 
   const toggleMutation = useMutation({
     mutationFn: async (task: Task) => {
-      const { error } = await supabase
-        .from("principal_tasks")
-        .update({ done: !task.done })
-        .eq("id", task.id);
+      const { error } = await supabase.from("principal_tasks").update({ done: !task.done }).eq("id", task.id);
       if (error) throw error;
     },
     onSuccess: async () => {
@@ -99,314 +94,171 @@ function PrincipalTasks({ schoolId, isWritable }: { schoolId: string; isWritable
     },
     onSuccess: async () => {
       setConfirmDelete(null);
-      toast.success("Task removed");
+      toast.success("Task deleted");
       await queryClient.invalidateQueries({ queryKey: ["principal-tasks", schoolId, user?.id] });
     },
     onError: (err: Error) => toast.error(`Unable to delete task: ${err.message}`),
   });
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault();
     if (!title.trim() || !isWritable) return;
     addMutation.mutate();
   };
 
-  const tasks = tasksQuery.data ?? [];
-
   return (
-    <Panel title="My tasks" subtitle="Private tasks saved to your account">
-      <form onSubmit={handleSubmit} className="mb-4 grid gap-2 sm:grid-cols-[1fr_170px_auto]">
-        <Input
-          required
-          maxLength={180}
-          placeholder="Add a school task"
-          value={title}
-          onChange={(event) => setTitle(event.target.value)}
-          disabled={!isWritable || addMutation.isPending}
-        />
-        <Input
-          type="date"
-          aria-label="Task due date"
-          value={dueDate}
-          onChange={(event) => setDueDate(event.target.value)}
-          disabled={!isWritable || addMutation.isPending}
-        />
-        <Button type="submit" disabled={!isWritable || addMutation.isPending || !title.trim()}>
-          <Plus className="mr-1.5 h-4 w-4" />
-          {addMutation.isPending ? "Adding…" : "Add task"}
-        </Button>
-      </form>
+    <Panel title="My Centre Tasks" subtitle="Personal action items for today">
+      {isWritable && (
+        <form onSubmit={onSubmit} className="mb-4 flex flex-col gap-2 sm:flex-row">
+          <Input placeholder="Add a follow-up task…" value={title} onChange={(e) => setTitle(e.target.value)} className="flex-1" />
+          <Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className="sm:w-40" />
+          <Button type="submit" size="sm" disabled={addMutation.isPending || !title.trim()}>
+            <Plus className="mr-1 h-4 w-4" /> Add
+          </Button>
+        </form>
+      )}
       {tasksQuery.isPending ? (
-        <p className="py-4 text-sm text-muted-foreground">Loading tasks…</p>
-      ) : tasksQuery.error ? (
-        <p className="py-4 text-sm text-destructive">{tasksQuery.error.message}</p>
-      ) : tasks.length ? (
+        <p className="text-sm text-muted-foreground">Loading tasks…</p>
+      ) : (tasksQuery.data?.length ?? 0) === 0 ? (
+        <p className="py-6 text-center text-sm text-muted-foreground">No tasks yet.</p>
+      ) : (
         <ul className="divide-y divide-border">
-          {tasks.map((task) => (
-            <li key={task.id} className="flex items-center gap-3 py-2">
-              <button
-                type="button"
-                disabled={!isWritable || toggleMutation.isPending}
-                className="flex-1 text-left text-sm disabled:opacity-70"
-                onClick={() => toggleMutation.mutate(task)}
-              >
-                <span className={task.done ? "text-muted-foreground line-through" : ""}>
-                  {task.title}
-                </span>
-                {task.due_date && (
-                  <span className="ml-2 text-xs text-muted-foreground">Due {task.due_date}</span>
-                )}
-              </button>
-              <Button
-                size="icon"
-                variant="ghost"
-                aria-label={`Delete task ${task.title}`}
-                disabled={!isWritable}
-                onClick={() => setConfirmDelete(task)}
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
+          {tasksQuery.data!.map((t) => (
+            <li key={t.id} className="flex items-center gap-3 py-2.5 text-sm">
+              <input type="checkbox" checked={t.done} disabled={!isWritable || toggleMutation.isPending} onChange={() => toggleMutation.mutate(t)} className="h-4 w-4 rounded border-input" />
+              <span className={t.done ? "flex-1 text-muted-foreground line-through" : "flex-1"}>{t.title}</span>
+              {t.due_date && <span className="text-xs text-muted-foreground">{t.due_date}</span>}
+              {isWritable && (
+                <button type="button" onClick={() => setConfirmDelete(t)} className="text-muted-foreground hover:text-destructive" aria-label="Delete task">
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              )}
             </li>
           ))}
         </ul>
-      ) : (
-        <p className="py-4 text-sm text-muted-foreground">No tasks yet.</p>
       )}
-      <ConfirmDialog
-        open={!!confirmDelete}
-        onOpenChange={(open) => { if (!open) setConfirmDelete(null); }}
-        title="Delete task"
-        description={`Remove "${confirmDelete?.title ?? ""}" from your tasks?`}
-        confirmLabel="Delete"
-        destructive
-        busy={deleteMutation.isPending}
-        onConfirm={() => { if (confirmDelete) deleteMutation.mutate(confirmDelete.id); }}
-      />
+      <ConfirmDialog open={!!confirmDelete} onOpenChange={(o) => !o && setConfirmDelete(null)} title="Delete task" description={`Delete "${confirmDelete?.title}"?`} confirmLabel="Delete" destructive busy={deleteMutation.isPending} onConfirm={() => { if (confirmDelete) deleteMutation.mutate(confirmDelete.id); }} />
     </Panel>
   );
 }
 
 export function PrincipalPage() {
-  const { activeSchool, ready, error: accessError } = useSchoolContext();
+  const { activeSchool, ready, error } = useSchoolContext();
   const { isWritable } = useSchoolWritable(activeSchool?.id);
 
-  const overviewQuery = useQuery<OverviewRow | null, Error>({
-    queryKey: ["principal-overview", activeSchool?.id],
+  const overviewQuery = useQuery<PreschoolOverview | null, Error>({
+    queryKey: ["preschool-principal-overview", activeSchool?.id],
     enabled: !!activeSchool,
     queryFn: async () => {
-      if (!activeSchool) return null;
-      const { data, error } = await supabase.rpc("principal_overview", {
-        _school_id: activeSchool.id,
-      });
-      if (error) throw error;
-      return (data?.[0] as OverviewRow | undefined) ?? null;
+      const { data, error: e } = await supabase.rpc("preschool_principal_overview", { _school_id: activeSchool!.id });
+      if (e) throw e;
+      return (data?.[0] as PreschoolOverview | undefined) ?? null;
     },
   });
 
   const noticesQuery = useQuery<NoticePreview[], Error>({
-    queryKey: ["principal-recent-notices", activeSchool?.id],
+    queryKey: ["principal-notices-preview", activeSchool?.id],
     enabled: !!activeSchool,
     queryFn: async () => {
-      if (!activeSchool) return [];
-      const { data, error } = await supabase
+      const { data, error: e } = await supabase
         .from("notices")
         .select("id,title,audience,pinned,created_at")
-        .eq("school_id", activeSchool.id)
+        .eq("school_id", activeSchool!.id)
         .order("pinned", { ascending: false })
         .order("created_at", { ascending: false })
         .limit(5);
-      if (error) throw error;
+      if (e) throw e;
       return (data ?? []) as NoticePreview[];
     },
   });
 
-  if (!ready) {
-    return (
-      <AppShell title="Overview">
-        <div className="surface-panel h-40 animate-pulse" />
-      </AppShell>
-    );
-  }
-  if (accessError) {
-    return (
-      <AppShell title="Overview">
-        <Panel title="School access unavailable">{accessError}</Panel>
-      </AppShell>
-    );
-  }
-  if (!activeSchool) {
-    return (
-      <AppShell title="Overview">
-        <Panel title="No school assigned">
-          Ask your administrator to assign your principal membership to a school.
-        </Panel>
-      </AppShell>
-    );
-  }
+  if (!ready) return <AppShell title="Centre Director"><div className="surface-panel h-40 animate-pulse" /></AppShell>;
+  if (error) return <AppShell title="Centre Director"><Panel title="Access unavailable">{error}</Panel></AppShell>;
+  if (!activeSchool) return <AppShell title="Centre Director"><Panel title="No school selected">Select a centre workspace.</Panel></AppShell>;
 
   const o = overviewQuery.data;
   const loading = overviewQuery.isPending;
-  const pct =
-    o && o.attendance_today_marked > 0
-      ? Math.round((o.attendance_today_present / o.attendance_today_marked) * 100)
-      : null;
 
-  const attentionItems = o
-    ? [
-        {
-          count: o.classes_without_class_teacher,
-          label: "classes without a class teacher",
-          href: "/classes",
-        },
-        {
-          count: o.classes_without_timetable,
-          label: "classes without a timetable",
-          href: "/classes?tab=timetable",
-        },
-        {
-          count: o.exams_ready_to_publish,
-          label: "exams with marks ready to publish",
-          href: "/exams",
-        },
-        {
-          count: o.enquiries_followup_due,
-          label: "admission enquiries with follow-up due today or earlier",
-          href: "/admissions",
-        },
-      ].filter((item) => item.count > 0)
-    : [];
+  const attention = o ? [
+    ...(o.open_incidents > 0 ? [{ label: `${o.open_incidents} open safety incident(s) need review`, href: "/operations", tone: "red" as const }] : []),
+    ...(o.pending_parent_updates > 0 ? [{ label: `${o.pending_parent_updates} parent daily update(s) awaiting approval`, href: "/parents", tone: "muted" as const }] : []),
+    ...(o.pending_parent_requests > 0 ? [{ label: `${o.pending_parent_requests} open parent request(s)`, href: "/parents", tone: "muted" as const }] : []),
+    ...(o.pending_leaves > 0 ? [{ label: `${o.pending_leaves} pending leave request(s)`, href: "/leaves", tone: "muted" as const }] : []),
+    ...(o.admissions_enquiries > 0 ? [{ label: `${o.admissions_enquiries} active admissions enquiries`, href: "/admissions", tone: "muted" as const }] : []),
+  ] : [];
 
   return (
-    <AppShell
-      title="Overview"
-      subtitle={`${activeSchool.name} · ${activeSchool.academic_year}`}
-    >
+    <AppShell title="Centre Director Overview" subtitle={`${activeSchool.name} · ${activeSchool.academic_year}`}>
       <div className="space-y-6">
         {overviewQuery.error && (
-          <div role="alert" className="surface-panel p-4 text-sm text-destructive">
-            Unable to load school summary: {overviewQuery.error.message}
-          </div>
+          <div role="alert" className="surface-panel p-4 text-sm text-destructive">{overviewQuery.error.message}</div>
         )}
 
-        <StatGrid
-          items={[
-            ["Students", loading ? "…" : String(o?.student_count ?? 0), "Active enrolment"],
-            ["Classes", loading ? "…" : String(o?.class_count ?? 0), "Configured sections"],
-            ["Teachers", loading ? "…" : String(o?.teacher_count ?? 0), "Active memberships"],
-            [
-              "Attendance today",
-              loading
-                ? "…"
-                : o && o.attendance_today_marked > 0
-                  ? `${o.attendance_today_present} / ${o.attendance_today_marked} (${pct}%)`
-                  : "0 marked",
-              loading
-                ? ""
-                : `${o?.classes_without_attendance_today ?? 0} class(es) not marked today`,
-            ],
-          ]}
-        />
+        <StatGrid items={[
+          ["Children Enrolled", loading ? "—" : String(o?.enrolled_children ?? 0), `${o?.total_teachers ?? 0} teachers & caregivers`],
+          ["Present Today", loading ? "—" : String(o?.present_today ?? 0), `${o?.absent_or_late_today ?? 0} absent or late`],
+          ["Activities Today", loading ? "—" : `${o?.activities_completed_today ?? 0} / ${o?.activities_total_today ?? 0}`, "Completed vs scheduled"],
+          ["Outstanding Fees", loading ? "—" : `₹${Number(o?.outstanding_fees_inr ?? 0).toLocaleString("en-IN")}`, `${o?.admissions_enquiries ?? 0} open enquiries`],
+        ]} />
 
-        <div className="grid gap-6 lg:grid-cols-2">
-          <Panel
-            title="Needs attention"
-            subtitle="Operational items requiring leadership review"
-            action={
-              <Link href="/reports" className="text-xs font-medium text-primary hover:underline">
-                View reports →
-              </Link>
-            }
-          >
-            {loading ? (
-              <p className="py-4 text-sm text-muted-foreground">Checking school records…</p>
-            ) : attentionItems.length === 0 ? (
-              <div className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
-                <CalendarCheck className="h-4 w-4 text-emerald-600" />
-                Everything looks up to date across classes, timetables, exams, and enquiries.
-              </div>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Panel title="Needs attention" subtitle="Safety alerts, parent updates & approvals">
+            {loading ? <p className="text-sm text-muted-foreground">Checking centre status…</p> : attention.length === 0 ? (
+              <p className="py-4 text-sm text-muted-foreground">All daily safety, update, and approval items are up to date.</p>
             ) : (
               <ul className="divide-y divide-border">
-                {attentionItems.map((item) => (
-                  <li key={item.label} className="flex items-center justify-between gap-3 py-3">
-                    <div className="flex items-center gap-2.5 text-sm">
-                      <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
-                      <span>
-                        <strong className="tabular-nums">{item.count}</strong> {item.label}
-                      </span>
+                {attention.map((item) => (
+                  <li key={item.label} className="flex items-center justify-between gap-3 py-3 text-sm">
+                    <div className="flex items-center gap-2">
+                      <AlertTriangle className="h-4 w-4 text-amber-600" />
+                      <span>{item.label}</span>
                     </div>
-                    <Button asChild size="sm" variant="outline">
-                      <Link href={item.href}>
-                        Open <ArrowRight className="ml-1 h-3.5 w-3.5" />
-                      </Link>
-                    </Button>
+                    <Button size="sm" variant="outline" asChild><Link href={item.href}>Open <ArrowRight className="ml-1 h-3.5 w-3.5" /></Link></Button>
                   </li>
                 ))}
               </ul>
             )}
           </Panel>
 
-          <Panel
-            title="Recent notices"
-            subtitle={loading ? "" : `${o?.notices_last_7_days ?? 0} posted in the last 7 days`}
-            action={
-              <Link href="/notices" className="text-xs font-medium text-primary hover:underline">
-                Manage notices →
-              </Link>
-            }
-          >
-            {noticesQuery.isPending ? (
-              <p className="py-4 text-sm text-muted-foreground">Loading notices…</p>
-            ) : noticesQuery.error ? (
-              <p className="py-4 text-sm text-destructive">{noticesQuery.error.message}</p>
-            ) : (noticesQuery.data?.length ?? 0) === 0 ? (
-              <p className="py-4 text-sm text-muted-foreground">No notices posted yet.</p>
+          <Panel title="Quick centre actions">
+            <div className="grid gap-3 sm:grid-cols-2">
+              {[
+                { label: "Classrooms & Age Groups", to: "/classes", icon: CalendarCheck },
+                { label: "Children & Guardians", to: "/students", icon: Baby },
+                { label: "Curriculum & Activities", to: "/activities", icon: Palette },
+                { label: "Child Development", to: "/development", icon: Sparkles },
+                { label: "Operations & Safety", to: "/operations", icon: ShieldAlert },
+                { label: "Fees & Finance", to: "/finance", icon: Plus },
+              ].map((link) => {
+                const Icon = link.icon;
+                return (
+                  <Link key={link.to} href={link.to} className="surface-panel flex items-center gap-3 rounded-lg p-3.5 text-sm font-medium transition-colors hover:bg-secondary">
+                    <Icon className="h-4 w-4 text-muted-foreground" />
+                    {link.label}
+                  </Link>
+                );
+              })}
+            </div>
+          </Panel>
+        </div>
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          <PrincipalTasks schoolId={activeSchool.id} isWritable={isWritable} />
+          <Panel title="Recent centre notices" action={<Link href="/notices" className="text-xs text-primary hover:underline">Manage notices →</Link>}>
+            {noticesQuery.isPending ? <p className="text-sm text-muted-foreground">Loading…</p> : (noticesQuery.data?.length ?? 0) === 0 ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">No notices posted yet.</p>
             ) : (
               <ul className="divide-y divide-border">
                 {noticesQuery.data!.map((n) => (
-                  <li key={n.id} className="flex items-center justify-between gap-3 py-3">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium">
-                        {n.pinned ? "📌 " : ""}
-                        {n.title}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {new Date(n.created_at).toLocaleDateString("en-IN")}
-                      </p>
-                    </div>
-                    <Pill tone="muted">{n.audience}</Pill>
+                  <li key={n.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                    <span className="truncate font-medium">{n.title}</span>
+                    <Pill tone={n.pinned ? "navy" : "muted"}>{n.audience}</Pill>
                   </li>
                 ))}
               </ul>
             )}
           </Panel>
         </div>
-
-        <Panel title="Quick actions" subtitle="Jump directly to core school workflows">
-          <div className="flex flex-wrap gap-2">
-            <Button asChild size="sm" variant="outline">
-              <Link href="/students">
-                <GraduationCap className="mr-1.5 h-4 w-4" /> Students
-              </Link>
-            </Button>
-            <Button asChild size="sm" variant="outline">
-              <Link href="/students/promote">
-                <Users className="mr-1.5 h-4 w-4" /> Promote class
-              </Link>
-            </Button>
-            <Button asChild size="sm" variant="outline">
-              <Link href="/attendance">
-                <CalendarCheck className="mr-1.5 h-4 w-4" /> Attendance
-              </Link>
-            </Button>
-            <Button asChild size="sm" variant="outline">
-              <Link href="/notices">
-                <Megaphone className="mr-1.5 h-4 w-4" /> Notices
-              </Link>
-            </Button>
-          </div>
-        </Panel>
-
-        <PrincipalTasks schoolId={activeSchool.id} isWritable={isWritable} />
       </div>
     </AppShell>
   );

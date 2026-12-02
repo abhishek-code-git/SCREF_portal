@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,7 +15,7 @@ import { AdminUsersPage } from "@/views/admin-users-page";
 type ScopeKind = "global" | "school" | "master" | "franchise";
 type Profile = { user_id: string; full_name: string | null; phone: string };
 type Membership = { id: string; user_id: string; role: AppRole; school_id: string | null; master_franchise_id: string | null; franchise_id: string | null };
-type School = { id: string; name: string; code: string; city: string; academic_year: string; status: string; franchise_id: string | null; created_at: string };
+type School = { id: string; name: string; code: string; city: string; academic_year: string; status: string; approval_stage?: string; franchise_id: string | null; created_at: string };
 type Master = { id: string; name: string; status: string; created_at: string };
 type Franchise = { id: string; master_franchise_id: string; name: string; status: string; created_at: string };
 type AuditEntry = { id: string; actor_user_id: string | null; action: string; entity_table: string; entity_id: string | null; details: Record<string, unknown>; created_at: string };
@@ -117,13 +119,24 @@ function UsersAccessPage() {
   </AppShell>;
 }
 
+type CentralReportRow = {
+  school_id: string;
+  school_name: string;
+  school_code: string;
+  school_status: string;
+  academic_year: string;
+  franchise_id: string | null;
+  franchise_name: string | null;
+  master_franchise_id: string | null;
+  master_franchise_name: string | null;
+  student_count: number;
+  class_count: number;
+  teacher_count: number;
+  principal_count: number;
+};
+
 function NetworkReportsPage() {
-  const [masters, setMasters] = useState<Master[]>([]);
-  const [franchises, setFranchises] = useState<Franchise[]>([]);
-  const [schools, setSchools] = useState<School[]>([]);
-  const [students, setStudents] = useState<Array<{ school_id: string }>>([]);
-  const [classes, setClasses] = useState<Array<{ school_id: string }>>([]);
-  const [memberships, setMemberships] = useState<Array<{ user_id: string; school_id: string | null; role: AppRole }>>([]);
+  const [reportRows, setReportRows] = useState<CentralReportRow[]>([]);
   const [year, setYear] = useState("all");
   const [masterFilter, setMasterFilter] = useState("all");
   const [franchiseFilter, setFranchiseFilter] = useState("all");
@@ -132,39 +145,55 @@ function NetworkReportsPage() {
 
   const load = useCallback(async () => {
     setLoading(true); setError(null);
-    const [m, f, s, st, c, mb] = await Promise.all([
-      supabase.from("master_franchises").select("id,name,status,created_at").order("name"),
-      supabase.from("franchises").select("id,master_franchise_id,name,status,created_at").order("name"),
-      supabase.from("schools").select("id,name,code,city,academic_year,status,franchise_id,created_at").order("name"),
-      supabase.from("students").select("school_id"),
-      supabase.from("classes").select("school_id"),
-      supabase.from("memberships").select("user_id,school_id,role").in("role", ["teacher", "school_principal"]),
-    ]);
-    const err = m.error ?? f.error ?? s.error ?? st.error ?? c.error ?? mb.error;
-    if (err) setError(applyError(err.message));
-    else { setMasters((m.data ?? []) as Master[]); setFranchises((f.data ?? []) as Franchise[]); setSchools((s.data ?? []) as School[]); setStudents((st.data ?? []) as Array<{ school_id: string }>); setClasses((c.data ?? []) as Array<{ school_id: string }>); setMemberships((mb.data ?? []) as Array<{ user_id: string; school_id: string | null; role: AppRole }>); }
+    const { data, error: rpcError } = await supabase.rpc("central_network_reports");
+    if (rpcError) setError(applyError(rpcError.message));
+    else setReportRows((data ?? []) as CentralReportRow[]);
     setLoading(false);
   }, []);
   useEffect(() => { void load(); }, [load]);
 
-  const years = [...new Set(schools.map((s) => s.academic_year).filter(Boolean))].sort();
-  const filteredSchools = schools.filter((s) => (year === "all" || s.academic_year === year) && (franchiseFilter === "all" || s.franchise_id === franchiseFilter) && (masterFilter === "all" || franchises.find((f) => f.id === s.franchise_id)?.master_franchise_id === masterFilter));
-  const schoolIdSet = new Set(filteredSchools.map((s) => s.id));
-  const rows = franchises.filter((f) => (franchiseFilter === "all" || f.id === franchiseFilter) && (masterFilter === "all" || f.master_franchise_id === masterFilter)).map((f) => {
-    const networkSchools = filteredSchools.filter((s) => s.franchise_id === f.id);
-    const ids = new Set(networkSchools.map((s) => s.id));
-    const people = (r: AppRole) => new Set(memberships.filter((m) => m.role === r && m.school_id && ids.has(m.school_id)).map((m) => m.user_id)).size;
-    return { id: f.id, name: f.name, parent: masters.find((m) => m.id === f.master_franchise_id)?.name ?? "Master franchise unavailable", schools: networkSchools.length, active: networkSchools.filter((s) => s.status === "active").length, students: students.filter((s) => ids.has(s.school_id)).length, classes: classes.filter((c) => ids.has(c.school_id)).length, teachers: people("teacher"), principals: people("school_principal") };
-  });
-  const unassigned = filteredSchools.filter((s) => !s.franchise_id);
-  const totalStudents = students.filter((s) => schoolIdSet.has(s.school_id)).length;
-  const totalTeachers = new Set(memberships.filter((m) => m.role === "teacher" && m.school_id && schoolIdSet.has(m.school_id)).map((m) => m.user_id)).size;
-  const totalPrincipals = new Set(memberships.filter((m) => m.role === "school_principal" && m.school_id && schoolIdSet.has(m.school_id)).map((m) => m.user_id)).size;
+  const years = [...new Set(reportRows.map((s) => s.academic_year).filter(Boolean))].sort();
+  const masters = useMemo(() => {
+    const map = new Map<string, string>();
+    reportRows.forEach((r) => { if (r.master_franchise_id && r.master_franchise_name) map.set(r.master_franchise_id, r.master_franchise_name); });
+    return [...map.entries()].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
+  }, [reportRows]);
+  const franchises = useMemo(() => {
+    const map = new Map<string, { id: string; name: string; master_franchise_id: string | null }>();
+    reportRows.forEach((r) => { if (r.franchise_id && r.franchise_name) map.set(r.franchise_id, { id: r.franchise_id, name: r.franchise_name, master_franchise_id: r.master_franchise_id }); });
+    return [...map.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }, [reportRows]);
+
+  const filtered = reportRows.filter((s) =>
+    (year === "all" || s.academic_year === year)
+    && (franchiseFilter === "all" || s.franchise_id === franchiseFilter)
+    && (masterFilter === "all" || s.master_franchise_id === masterFilter),
+  );
+  const rows = franchises
+    .filter((f) => (franchiseFilter === "all" || f.id === franchiseFilter) && (masterFilter === "all" || f.master_franchise_id === masterFilter))
+    .map((f) => {
+      const networkSchools = filtered.filter((s) => s.franchise_id === f.id);
+      return {
+        id: f.id,
+        name: f.name,
+        parent: masters.find((m) => m.id === f.master_franchise_id)?.name ?? "Master franchise unavailable",
+        schools: networkSchools.length,
+        active: networkSchools.filter((s) => s.school_status === "active").length,
+        students: networkSchools.reduce((sum, s) => sum + s.student_count, 0),
+        classes: networkSchools.reduce((sum, s) => sum + s.class_count, 0),
+        teachers: networkSchools.reduce((sum, s) => sum + s.teacher_count, 0),
+        principals: networkSchools.reduce((sum, s) => sum + s.principal_count, 0),
+      };
+    });
+  const unassigned = filtered.filter((s) => !s.franchise_id);
+  const totalStudents = filtered.reduce((sum, s) => sum + s.student_count, 0);
+  const totalTeachers = filtered.reduce((sum, s) => sum + s.teacher_count, 0);
+  const totalPrincipals = filtered.reduce((sum, s) => sum + s.principal_count, 0);
 
   return <AppShell title="Network Reports" subtitle="Live rollups from schools, students, classes, and memberships">
     <div className="space-y-5">{error && <div role="alert" className="surface-panel p-4 text-sm text-destructive">{error}</div>}
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[["Schools", filteredSchools.length], ["Students", totalStudents], ["Teachers", totalTeachers], ["Principals", totalPrincipals]].map(([label, value]) => <article className="surface-panel p-5" key={label}><p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{label}</p><p className="mt-2 text-2xl font-semibold tabular-nums">{loading ? "—" : Number(value).toLocaleString("en-IN")}</p></article>)}</section>
-      <section className="surface-panel overflow-hidden"><div className="flex flex-col gap-3 border-b p-5 md:flex-row"><select aria-label="Academic year" className="h-10 rounded-md border bg-background px-3 text-sm" value={year} onChange={(e) => setYear(e.target.value)}><option value="all">All academic years</option>{years.map((v) => <option key={v}>{v}</option>)}</select><select aria-label="Master franchise" className="h-10 rounded-md border bg-background px-3 text-sm" value={masterFilter} onChange={(e) => { setMasterFilter(e.target.value); setFranchiseFilter("all"); }}><option value="all">All master franchises</option>{masters.map((m) => <option value={m.id} key={m.id}>{m.name}</option>)}</select><select aria-label="Franchise" className="h-10 rounded-md border bg-background px-3 text-sm" value={franchiseFilter} onChange={(e) => setFranchiseFilter(e.target.value)}><option value="all">All franchises</option>{franchises.filter((f) => masterFilter === "all" || f.master_franchise_id === masterFilter).map((f) => <option value={f.id} key={f.id}>{f.name}</option>)}</select></div>{loading ? <p className="p-5 text-sm text-muted-foreground">Loading report data…</p> : <div className="divide-y">{rows.map((r) => <article key={r.id} className="grid gap-2 p-5 sm:grid-cols-4 xl:grid-cols-7"><div className="sm:col-span-2"><p className="font-medium">{r.name}</p><p className="text-xs text-muted-foreground">{r.parent}</p></div><Metric label="Schools · active" value={`${r.schools} · ${r.active}`} /><Metric label="Students" value={r.students} /><Metric label="Classes" value={r.classes} /><Metric label="Teachers" value={r.teachers} /><Metric label="Principals" value={r.principals} /></article>)}{unassigned.length > 0 && <article className="grid gap-2 p-5 sm:grid-cols-4"><div className="font-medium">Unassigned schools</div><Metric label="Schools" value={unassigned.length} /><Metric label="Students" value={students.filter((s) => unassigned.some((x) => x.id === s.school_id)).length} /></article>}{!rows.length && !unassigned.length && <p className="p-8 text-center text-sm text-muted-foreground">No database records match these filters.</p>}</div>}</section>
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[["Schools", filtered.length], ["Students", totalStudents], ["Teachers", totalTeachers], ["Principals", totalPrincipals]].map(([label, value]) => <article className="surface-panel p-5" key={label}><p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{label}</p><p className="mt-2 text-2xl font-semibold tabular-nums">{loading ? "—" : Number(value).toLocaleString("en-IN")}</p></article>)}</section>
+      <section className="surface-panel overflow-hidden"><div className="flex flex-col gap-3 border-b p-5 md:flex-row"><select aria-label="Academic year" className="h-10 rounded-md border bg-background px-3 text-sm" value={year} onChange={(e) => setYear(e.target.value)}><option value="all">All academic years</option>{years.map((v) => <option key={v}>{v}</option>)}</select><select aria-label="Master franchise" className="h-10 rounded-md border bg-background px-3 text-sm" value={masterFilter} onChange={(e) => { setMasterFilter(e.target.value); setFranchiseFilter("all"); }}><option value="all">All master franchises</option>{masters.map((m) => <option value={m.id} key={m.id}>{m.name}</option>)}</select><select aria-label="Franchise" className="h-10 rounded-md border bg-background px-3 text-sm" value={franchiseFilter} onChange={(e) => setFranchiseFilter(e.target.value)}><option value="all">All franchises</option>{franchises.filter((f) => masterFilter === "all" || f.master_franchise_id === masterFilter).map((f) => <option value={f.id} key={f.id}>{f.name}</option>)}</select></div>{loading ? <p className="p-5 text-sm text-muted-foreground">Loading report data…</p> : <div className="divide-y">{rows.map((r) => <article key={r.id} className="grid gap-2 p-5 sm:grid-cols-4 xl:grid-cols-7"><div className="sm:col-span-2"><p className="font-medium">{r.name}</p><p className="text-xs text-muted-foreground">{r.parent}</p></div><Metric label="Schools · active" value={`${r.schools} · ${r.active}`} /><Metric label="Students" value={r.students} /><Metric label="Classes" value={r.classes} /><Metric label="Teachers" value={r.teachers} /><Metric label="Principals" value={r.principals} /></article>)}{unassigned.length > 0 && <article className="grid gap-2 p-5 sm:grid-cols-4"><div className="font-medium">Unassigned schools</div><Metric label="Schools" value={unassigned.length} /><Metric label="Students" value={unassigned.reduce((sum, s) => sum + s.student_count, 0)} /></article>}{!rows.length && !unassigned.length && <p className="p-8 text-center text-sm text-muted-foreground">No database records match these filters.</p>}</div>}</section>
     </div>
   </AppShell>;
 }
@@ -172,34 +201,52 @@ function NetworkReportsPage() {
 function Metric({ label, value }: { label: string; value: number | string }) { return <div><p className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</p><p className="mt-1 text-sm font-medium tabular-nums">{value}</p></div>; }
 
 function OnboardingPage() {
+  const queryClient = useQueryClient();
   const [schools, setSchools] = useState<School[]>([]);
   const [masters, setMasters] = useState<Master[]>([]);
   const [franchises, setFranchises] = useState<Franchise[]>([]);
+  const [allFranchises, setAllFranchises] = useState<Array<{ id: string; name: string }>>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(async () => {
     setLoading(true); setError(null);
-    const [s, m, f] = await Promise.all([
-      supabase.from("schools").select("id,name,code,city,academic_year,status,franchise_id,created_at").in("status", ["onboarding"]),
+    const [s, m, f, af] = await Promise.all([
+      supabase.from("schools").select("id,name,code,city,academic_year,status,approval_stage,franchise_id,created_at").in("status", ["onboarding"]),
       supabase.from("master_franchises").select("id,name,status,created_at").eq("status", "pending"),
       supabase.from("franchises").select("id,master_franchise_id,name,status,created_at").eq("status", "pending"),
+      supabase.from("franchises").select("id,name"),
     ]);
-    const err = s.error ?? m.error ?? f.error;
-    if (err) setError(applyError(err.message)); else { setSchools((s.data ?? []) as School[]); setMasters((m.data ?? []) as Master[]); setFranchises((f.data ?? []) as Franchise[]); }
+    const err = s.error ?? m.error ?? f.error ?? af.error;
+    if (err) setError(applyError(err.message)); else { setSchools((s.data ?? []) as School[]); setMasters((m.data ?? []) as Master[]); setFranchises((f.data ?? []) as Franchise[]); setAllFranchises((af.data ?? []) as Array<{ id: string; name: string }>); }
     setLoading(false);
   }, []);
   useEffect(() => { void load(); }, [load]);
+  const franchiseNames = useMemo(() => new Map(allFranchises.map((f) => [f.id, f.name])), [allFranchises]);
   const decide = async (table: "schools" | "master_franchises" | "franchises", id: string, status: string) => {
+    let reason = "";
+    if (table === "schools" && status === "rejected") {
+      const promptResult = window.prompt("Reason for declining this school request (visible to the franchise owner):");
+      if (promptResult === null) return;
+      reason = promptResult.trim();
+    }
     setBusyId(id); setError(null);
-    const result = table === "schools" ? await supabase.from("schools").update({ status }).eq("id", id) : table === "master_franchises" ? await supabase.from("master_franchises").update({ status }).eq("id", id) : await supabase.from("franchises").update({ status }).eq("id", id);
-    if (result.error) setError(applyError(result.error.message)); else await load();
+    const result = table === "schools"
+      ? await supabase.rpc("central_decide_school_onboarding", { _school_id: id, _status: status, _decline_reason: reason })
+      : table === "master_franchises"
+        ? await supabase.from("master_franchises").update({ status }).eq("id", id)
+        : await supabase.from("franchises").update({ status }).eq("id", id);
+    if (result.error) setError(applyError(result.error.message));
+    else {
+      toast.success(status === "active" ? "Approved and activated." : "Request declined.");
+      await Promise.all([load(), queryClient.invalidateQueries({ queryKey: ["central-network-summary"] }), queryClient.invalidateQueries({ queryKey: ["central-network-setup"] })]);
+    }
     setBusyId(null);
   };
   const pendingCount = schools.length + masters.length + franchises.length;
   return <AppShell title="Onboarding & Approvals" subtitle="Review actual pending school and network records">
-    <div className="space-y-5">{error && <div role="alert" className="surface-panel p-4 text-sm text-destructive">{error}</div>}<section className="surface-panel p-5"><p className="text-sm text-muted-foreground">{loading ? "Loading approval queue…" : `${pendingCount.toLocaleString("en-IN")} pending records`}. Approve activates the record; declining a school marks it rejected, while declining a network marks it inactive. Actions are recorded in Audit Logs.</p></section>
-      {loading ? <section className="surface-panel p-5 text-sm text-muted-foreground">Loading…</section> : pendingCount === 0 ? <section className="surface-panel p-8 text-center"><h2 className="font-display font-semibold">No pending onboarding records</h2><p className="mt-1 text-sm text-muted-foreground">New schools and network records with pending status will appear here.</p></section> : <section className="surface-panel divide-y">{[...masters.map((x) => ({ id: x.id, name: x.name, kind: "Master franchise", created_at: x.created_at, table: "master_franchises" as const })), ...franchises.map((x) => ({ id: x.id, name: x.name, kind: "Franchise", created_at: x.created_at, table: "franchises" as const })), ...schools.map((x) => ({ id: x.id, name: x.name, kind: "School", created_at: x.created_at, table: "schools" as const }))].map((x) => <article key={`${x.table}-${x.id}`} className="flex flex-wrap items-center justify-between gap-4 p-5"><div><p className="font-medium">{x.name}</p><p className="mt-1 text-xs text-muted-foreground">{x.kind} · Submitted {new Date(x.created_at).toLocaleDateString("en-IN")}</p></div><div className="flex gap-2"><Button size="sm" onClick={() => void decide(x.table, x.id, "active")} disabled={busyId === x.id}>Approve</Button><Button size="sm" variant="outline" onClick={() => void decide(x.table, x.id, x.table === "schools" ? "rejected" : "inactive")} disabled={busyId === x.id}>Decline</Button></div></article>)}</section>}
+    <div className="space-y-5">{error && <div role="alert" className="surface-panel p-4 text-sm text-destructive">{error}</div>}<section className="surface-panel p-5"><p className="text-sm text-muted-foreground">{loading ? "Loading approval queue…" : `${pendingCount.toLocaleString("en-IN")} pending records`}. Approve activates the record; declining a school marks it rejected (with an optional reason), while declining a network marks it inactive. Actions are recorded in Audit Logs.</p></section>
+      {loading ? <section className="surface-panel p-5 text-sm text-muted-foreground">Loading…</section> : pendingCount === 0 ? <section className="surface-panel p-8 text-center"><h2 className="font-display font-semibold">No pending onboarding records</h2><p className="mt-1 text-sm text-muted-foreground">New schools and network records with pending status will appear here.</p></section> : <section className="surface-panel divide-y">{[...masters.map((x) => ({ id: x.id, name: x.name, kind: "Master franchise", sub: "", created_at: x.created_at, table: "master_franchises" as const })), ...franchises.map((x) => ({ id: x.id, name: x.name, kind: "Franchise", sub: "", created_at: x.created_at, table: "franchises" as const })), ...schools.map((x) => ({ id: x.id, name: x.name, kind: x.approval_stage === "master" ? "School (Master stage)" : "School", sub: [x.code, x.city, x.franchise_id ? franchiseNames.get(x.franchise_id) : null].filter(Boolean).join(" · "), created_at: x.created_at, table: "schools" as const }))].map((x) => <article key={`${x.table}-${x.id}`} className="flex flex-wrap items-center justify-between gap-4 p-5"><div><p className="font-medium">{x.name}</p><p className="mt-1 text-xs text-muted-foreground">{x.kind}{x.sub ? ` · ${x.sub}` : ""} · Submitted {new Date(x.created_at).toLocaleDateString("en-IN")}</p></div><div className="flex gap-2"><Button size="sm" onClick={() => void decide(x.table, x.id, "active")} disabled={busyId === x.id}>Approve</Button><Button size="sm" variant="outline" onClick={() => void decide(x.table, x.id, x.table === "schools" ? "rejected" : "inactive")} disabled={busyId === x.id}>Decline</Button></div></article>)}</section>}
     </div>
   </AppShell>;
 }

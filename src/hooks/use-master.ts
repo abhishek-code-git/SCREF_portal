@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { isCentralRole, useSchoolContext, type MasterFranchise } from "@/hooks/use-school";
 import { supabase } from "@/integrations/supabase/client";
@@ -18,8 +18,8 @@ export type MasterFranchiseStat = {
 export function useMasterScope() {
   const context = useSchoolContext();
   const central = context.memberships.some((membership) => isCentralRole(membership.role));
-  const [requestedId, setRequestedId] = useState("");
-  useEffect(() => { setRequestedId(new URLSearchParams(window.location.search).get("masterFranchiseId") ?? ""); }, []);
+  const searchParams = useSearchParams();
+  const requestedId = searchParams.get("masterFranchiseId") ?? "";
   const masterId = central ? requestedId : context.activeMasterFranchiseId ?? "";
   const availableQuery = useQuery<MasterFranchise[], Error>({
     queryKey: ["master-preview-options"], enabled: central,

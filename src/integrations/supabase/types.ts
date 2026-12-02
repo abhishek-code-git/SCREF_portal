@@ -20,6 +20,8 @@ export type Database = {
           city: string
           code: string | null
           created_at: string
+          created_by: string | null
+          created_by_master: boolean
           email: string
           id: string
           master_franchise_id: string
@@ -36,6 +38,8 @@ export type Database = {
           city?: string
           code?: string | null
           created_at?: string
+          created_by?: string | null
+          created_by_master?: boolean
           email?: string
           id?: string
           master_franchise_id: string
@@ -52,6 +56,8 @@ export type Database = {
           city?: string
           code?: string | null
           created_at?: string
+          created_by?: string | null
+          created_by_master?: boolean
           email?: string
           id?: string
           master_franchise_id?: string
@@ -211,30 +217,48 @@ export type Database = {
       attendance_records: {
         Row: {
           att_date: string
+          check_in_at: string | null
+          check_out_at: string | null
           class_id: string
           created_at: string
           id: string
           marked_by: string | null
+          pickup_notes: string
+          pickup_person_id: string | null
+          pickup_person_name: string
+          pickup_verified: boolean
           school_id: string
           status: string
           student_id: string
         }
         Insert: {
           att_date?: string
+          check_in_at?: string | null
+          check_out_at?: string | null
           class_id: string
           created_at?: string
           id?: string
           marked_by?: string | null
+          pickup_notes?: string
+          pickup_person_id?: string | null
+          pickup_person_name?: string
+          pickup_verified?: boolean
           school_id: string
           status: string
           student_id: string
         }
         Update: {
           att_date?: string
+          check_in_at?: string | null
+          check_out_at?: string | null
           class_id?: string
           created_at?: string
           id?: string
           marked_by?: string | null
+          pickup_notes?: string
+          pickup_person_id?: string | null
+          pickup_person_name?: string
+          pickup_verified?: boolean
           school_id?: string
           status?: string
           student_id?: string
@@ -313,26 +337,35 @@ export type Database = {
       }
       classes: {
         Row: {
+          age_group_id: string | null
+          capacity: number
           class_teacher: string | null
           created_at: string
           id: string
           name: string
+          schedule_summary: string
           school_id: string
           section: string
         }
         Insert: {
+          age_group_id?: string | null
+          capacity?: number
           class_teacher?: string | null
           created_at?: string
           id?: string
           name: string
+          schedule_summary?: string
           school_id: string
           section?: string
         }
         Update: {
+          age_group_id?: string | null
+          capacity?: number
           class_teacher?: string | null
           created_at?: string
           id?: string
           name?: string
+          schedule_summary?: string
           school_id?: string
           section?: string
         }
@@ -398,6 +431,492 @@ export type Database = {
           },
         ]
       }
+      fee_structures: {
+        Row: {
+          academic_year: string
+          amount_inr: number
+          category: string
+          class_id: string | null
+          created_at: string
+          frequency: string
+          id: string
+          name: string
+          school_id: string
+        }
+        Insert: {
+          academic_year?: string
+          amount_inr: number
+          category?: string
+          class_id?: string | null
+          created_at?: string
+          frequency?: string
+          id?: string
+          name: string
+          school_id: string
+        }
+        Update: {
+          academic_year?: string
+          amount_inr?: number
+          category?: string
+          class_id?: string | null
+          created_at?: string
+          frequency?: string
+          id?: string
+          name?: string
+          school_id?: string
+        }
+        Relationships: []
+      }
+      fee_invoices: {
+        Row: {
+          amount_inr: number
+          created_at: string
+          created_by: string | null
+          due_date: string
+          fee_structure_id: string | null
+          id: string
+          notes: string
+          paid_at: string | null
+          payment_mode: string
+          receipt_no: string
+          school_id: string
+          status: string
+          student_id: string
+          title: string
+        }
+        Insert: {
+          amount_inr: number
+          created_at?: string
+          created_by?: string | null
+          due_date: string
+          fee_structure_id?: string | null
+          id?: string
+          notes?: string
+          paid_at?: string | null
+          payment_mode?: string
+          receipt_no?: string
+          school_id: string
+          status?: string
+          student_id: string
+          title: string
+        }
+        Update: {
+          amount_inr?: number
+          created_at?: string
+          created_by?: string | null
+          due_date?: string
+          fee_structure_id?: string | null
+          id?: string
+          notes?: string
+          paid_at?: string | null
+          payment_mode?: string
+          receipt_no?: string
+          school_id?: string
+          status?: string
+          student_id?: string
+          title?: string
+        }
+        Relationships: []
+      }
+      parent_student_links: {
+        Row: {
+          created_at: string
+          id: string
+          parent_user_id: string
+          relationship: string
+          school_id: string
+          student_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          parent_user_id: string
+          relationship?: string
+          school_id: string
+          student_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          parent_user_id?: string
+          relationship?: string
+          school_id?: string
+          student_id?: string
+        }
+        Relationships: []
+      }
+      parent_requests: {
+        Row: {
+          category: string
+          created_at: string
+          id: string
+          message: string
+          parent_user_id: string
+          responded_by: string | null
+          response: string
+          school_id: string
+          status: string
+          student_id: string | null
+          subject: string
+          updated_at: string
+        }
+        Insert: {
+          category?: string
+          created_at?: string
+          id?: string
+          message: string
+          parent_user_id?: string
+          responded_by?: string | null
+          response?: string
+          school_id: string
+          status?: string
+          student_id?: string | null
+          subject: string
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          id?: string
+          message?: string
+          parent_user_id?: string
+          responded_by?: string | null
+          response?: string
+          school_id?: string
+          status?: string
+          student_id?: string | null
+          subject?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      transport_routes: {
+        Row: {
+          capacity: number
+          created_at: string
+          driver_name: string
+          driver_phone: string
+          id: string
+          route_name: string
+          school_id: string
+          status: string
+          vehicle_no: string
+        }
+        Insert: {
+          capacity?: number
+          created_at?: string
+          driver_name?: string
+          driver_phone?: string
+          id?: string
+          route_name: string
+          school_id: string
+          status?: string
+          vehicle_no?: string
+        }
+        Update: {
+          capacity?: number
+          created_at?: string
+          driver_name?: string
+          driver_phone?: string
+          id?: string
+          route_name?: string
+          school_id?: string
+          status?: string
+          vehicle_no?: string
+        }
+        Relationships: []
+      }
+      transport_stops: {
+        Row: {
+          created_at: string
+          drop_time: string
+          id: string
+          pickup_time: string
+          route_id: string
+          school_id: string
+          stop_name: string
+          stop_order: number
+        }
+        Insert: {
+          created_at?: string
+          drop_time?: string
+          id?: string
+          pickup_time?: string
+          route_id: string
+          school_id: string
+          stop_name: string
+          stop_order?: number
+        }
+        Update: {
+          created_at?: string
+          drop_time?: string
+          id?: string
+          pickup_time?: string
+          route_id?: string
+          school_id?: string
+          stop_name?: string
+          stop_order?: number
+        }
+        Relationships: []
+      }
+      student_transport_assignments: {
+        Row: {
+          created_at: string
+          id: string
+          route_id: string
+          school_id: string
+          status: string
+          stop_id: string | null
+          student_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          route_id: string
+          school_id: string
+          status?: string
+          stop_id?: string | null
+          student_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          route_id?: string
+          school_id?: string
+          status?: string
+          stop_id?: string | null
+          student_id?: string
+        }
+        Relationships: []
+      }
+      communication_logs: {
+        Row: {
+          audience: string
+          channel: string
+          created_at: string
+          created_by: string | null
+          id: string
+          message: string
+          provider_note: string
+          recipient_count: number
+          scheduled_at: string | null
+          school_id: string
+          sent_at: string | null
+          status: string
+          subject: string
+          target_class_id: string | null
+        }
+        Insert: {
+          audience?: string
+          channel?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          message: string
+          provider_note?: string
+          recipient_count?: number
+          scheduled_at?: string | null
+          school_id: string
+          sent_at?: string | null
+          status?: string
+          subject?: string
+          target_class_id?: string | null
+        }
+        Update: {
+          audience?: string
+          channel?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          message?: string
+          provider_note?: string
+          recipient_count?: number
+          scheduled_at?: string | null
+          school_id?: string
+          sent_at?: string | null
+          status?: string
+          subject?: string
+          target_class_id?: string | null
+        }
+        Relationships: []
+      }
+      leave_requests: {
+        Row: {
+          applicant_type: string
+          applicant_user_id: string
+          created_at: string
+          end_date: string
+          id: string
+          leave_type: string
+          reason: string
+          review_note: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          school_id: string
+          start_date: string
+          status: string
+          student_id: string | null
+        }
+        Insert: {
+          applicant_type?: string
+          applicant_user_id?: string
+          created_at?: string
+          end_date: string
+          id?: string
+          leave_type?: string
+          reason: string
+          review_note?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          school_id: string
+          start_date: string
+          status?: string
+          student_id?: string | null
+        }
+        Update: {
+          applicant_type?: string
+          applicant_user_id?: string
+          created_at?: string
+          end_date?: string
+          id?: string
+          leave_type?: string
+          reason?: string
+          review_note?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          school_id?: string
+          start_date?: string
+          status?: string
+          student_id?: string | null
+        }
+        Relationships: []
+      }
+      biometric_devices: {
+        Row: {
+          created_at: string
+          device_name: string
+          id: string
+          last_sync_at: string | null
+          location: string
+          school_id: string
+          serial_no: string
+          status: string
+        }
+        Insert: {
+          created_at?: string
+          device_name: string
+          id?: string
+          last_sync_at?: string | null
+          location?: string
+          school_id: string
+          serial_no: string
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          device_name?: string
+          id?: string
+          last_sync_at?: string | null
+          location?: string
+          school_id?: string
+          serial_no?: string
+          status?: string
+        }
+        Relationships: []
+      }
+      biometric_logs: {
+        Row: {
+          created_at: string
+          device_id: string | null
+          direction: string
+          external_user_code: string
+          id: string
+          punched_at: string
+          school_id: string
+          student_id: string | null
+          sync_status: string
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          device_id?: string | null
+          direction?: string
+          external_user_code: string
+          id?: string
+          punched_at?: string
+          school_id: string
+          student_id?: string | null
+          sync_status?: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          device_id?: string | null
+          direction?: string
+          external_user_code?: string
+          id?: string
+          punched_at?: string
+          school_id?: string
+          student_id?: string | null
+          sync_status?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      age_groups: {
+        Row: { id: string; school_id: string; name: string; min_months: number; max_months: number; description: string; sort_order: number; created_at: string }
+        Insert: { id?: string; school_id: string; name: string; min_months?: number; max_months?: number; description?: string; sort_order?: number; created_at?: string }
+        Update: { id?: string; school_id?: string; name?: string; min_months?: number; max_months?: number; description?: string; sort_order?: number; created_at?: string }
+        Relationships: []
+      }
+      authorized_pickups: {
+        Row: { id: string; school_id: string; student_id: string; full_name: string; relationship: string; phone: string; id_type: string; id_last4: string; is_emergency_contact: boolean; is_active: boolean; notes: string; created_by: string | null; created_at: string }
+        Insert: { id?: string; school_id: string; student_id: string; full_name: string; relationship?: string; phone?: string; id_type?: string; id_last4?: string; is_emergency_contact?: boolean; is_active?: boolean; notes?: string; created_by?: string | null; created_at?: string }
+        Update: { id?: string; school_id?: string; student_id?: string; full_name?: string; relationship?: string; phone?: string; id_type?: string; id_last4?: string; is_emergency_contact?: boolean; is_active?: boolean; notes?: string; created_by?: string | null; created_at?: string }
+        Relationships: []
+      }
+      activity_plans: {
+        Row: { id: string; school_id: string; class_id: string | null; age_group_id: string | null; title: string; domain: string; plan_date: string; scheduled_time: string; description: string; materials: string; status: string; created_by: string | null; created_at: string; updated_at: string }
+        Insert: { id?: string; school_id: string; class_id?: string | null; age_group_id?: string | null; title: string; domain?: string; plan_date?: string; scheduled_time?: string; description?: string; materials?: string; status?: string; created_by?: string | null; created_at?: string; updated_at?: string }
+        Update: { id?: string; school_id?: string; class_id?: string | null; age_group_id?: string | null; title?: string; domain?: string; plan_date?: string; scheduled_time?: string; description?: string; materials?: string; status?: string; created_by?: string | null; created_at?: string; updated_at?: string }
+        Relationships: []
+      }
+      activity_completions: {
+        Row: { id: string; school_id: string; activity_plan_id: string; class_id: string; completed_by: string | null; completed_at: string; observation_notes: string; needs_followup: boolean; media_url: string; created_at: string }
+        Insert: { id?: string; school_id: string; activity_plan_id: string; class_id: string; completed_by?: string | null; completed_at?: string; observation_notes?: string; needs_followup?: boolean; media_url?: string; created_at?: string }
+        Update: { id?: string; school_id?: string; activity_plan_id?: string; class_id?: string; completed_by?: string | null; completed_at?: string; observation_notes?: string; needs_followup?: boolean; media_url?: string; created_at?: string }
+        Relationships: []
+      }
+      daily_care_logs: {
+        Row: { id: string; school_id: string; student_id: string; class_id: string; log_date: string; meals_notes: string; nap_notes: string; toileting_notes: string; mood: string; care_summary: string; logged_by: string | null; created_at: string; updated_at: string }
+        Insert: { id?: string; school_id: string; student_id: string; class_id: string; log_date?: string; meals_notes?: string; nap_notes?: string; toileting_notes?: string; mood?: string; care_summary?: string; logged_by?: string | null; created_at?: string; updated_at?: string }
+        Update: { id?: string; school_id?: string; student_id?: string; class_id?: string; log_date?: string; meals_notes?: string; nap_notes?: string; toileting_notes?: string; mood?: string; care_summary?: string; logged_by?: string | null; created_at?: string; updated_at?: string }
+        Relationships: []
+      }
+      child_observations: {
+        Row: { id: string; school_id: string; student_id: string; class_id: string; domain: string; milestone_title: string; observation_date: string; progress_level: string; teacher_notes: string; parent_summary: string; review_status: string; observed_by: string | null; reviewed_by: string | null; created_at: string; updated_at: string }
+        Insert: { id?: string; school_id: string; student_id: string; class_id: string; domain?: string; milestone_title: string; observation_date?: string; progress_level?: string; teacher_notes?: string; parent_summary?: string; review_status?: string; observed_by?: string | null; reviewed_by?: string | null; created_at?: string; updated_at?: string }
+        Update: { id?: string; school_id?: string; student_id?: string; class_id?: string; domain?: string; milestone_title?: string; observation_date?: string; progress_level?: string; teacher_notes?: string; parent_summary?: string; review_status?: string; observed_by?: string | null; reviewed_by?: string | null; created_at?: string; updated_at?: string }
+        Relationships: []
+      }
+      incident_reports: {
+        Row: { id: string; school_id: string; student_id: string | null; class_id: string | null; occurred_at: string; severity: string; title: string; description: string; first_aid_given: string; parent_notified: boolean; parent_notified_at: string | null; followup_action: string; status: string; internal_notes: string; reported_by: string | null; resolved_by: string | null; created_at: string; updated_at: string }
+        Insert: { id?: string; school_id: string; student_id?: string | null; class_id?: string | null; occurred_at?: string; severity?: string; title: string; description: string; first_aid_given?: string; parent_notified?: boolean; parent_notified_at?: string | null; followup_action?: string; status?: string; internal_notes?: string; reported_by?: string | null; resolved_by?: string | null; created_at?: string; updated_at?: string }
+        Update: { id?: string; school_id?: string; student_id?: string | null; class_id?: string | null; occurred_at?: string; severity?: string; title?: string; description?: string; first_aid_given?: string; parent_notified?: boolean; parent_notified_at?: string | null; followup_action?: string; status?: string; internal_notes?: string; reported_by?: string | null; resolved_by?: string | null; created_at?: string; updated_at?: string }
+        Relationships: []
+      }
+      parent_daily_updates: {
+        Row: { id: string; school_id: string; student_id: string; class_id: string; update_date: string; summary_text: string; highlights: string; status: string; drafted_by: string | null; approved_by: string | null; published_at: string | null; created_at: string; updated_at: string }
+        Insert: { id?: string; school_id: string; student_id: string; class_id: string; update_date?: string; summary_text: string; highlights?: string; status?: string; drafted_by?: string | null; approved_by?: string | null; published_at?: string | null; created_at?: string; updated_at?: string }
+        Update: { id?: string; school_id?: string; student_id?: string; class_id?: string; update_date?: string; summary_text?: string; highlights?: string; status?: string; drafted_by?: string | null; approved_by?: string | null; published_at?: string | null; created_at?: string; updated_at?: string }
+        Relationships: []
+      }
+      consent_records: {
+        Row: { id: string; school_id: string; student_id: string; consent_type: string; title: string; granted: boolean; parent_user_id: string | null; signed_at: string | null; notes: string; created_at: string }
+        Insert: { id?: string; school_id: string; student_id: string; consent_type?: string; title: string; granted?: boolean; parent_user_id?: string | null; signed_at?: string | null; notes?: string; created_at?: string }
+        Update: { id?: string; school_id?: string; student_id?: string; consent_type?: string; title: string; granted?: boolean; parent_user_id?: string | null; signed_at?: string | null; notes?: string; created_at?: string }
+        Relationships: []
+      }
       principal_tasks: {
         Row: {
           category: string
@@ -432,6 +951,7 @@ export type Database = {
         Row: {
           academic_year: string
           address: string
+          approval_stage: string
           city: string
           code: string
           created_at: string
@@ -450,6 +970,7 @@ export type Database = {
         Insert: {
           academic_year?: string
           address?: string
+          approval_stage?: string
           city?: string
           code?: string
           created_at?: string
@@ -468,6 +989,7 @@ export type Database = {
         Update: {
           academic_year?: string
           address?: string
+          approval_stage?: string
           city?: string
           code?: string
           created_at?: string
@@ -498,6 +1020,8 @@ export type Database = {
           accepted_at: string | null
           class_id: string | null
           created_at: string
+          created_by: string | null
+          created_by_master: boolean
           email: string
           id: string
           invited_by: string | null
@@ -518,6 +1042,8 @@ export type Database = {
           accepted_at?: string | null
           class_id?: string | null
           created_at?: string
+          created_by?: string | null
+          created_by_master?: boolean
           email?: string
           id?: string
           invited_by?: string | null
@@ -546,9 +1072,12 @@ export type Database = {
           address: string
           admission_no: string | null
           admitted_on: string
+          allergies: string
           class_id: string
           created_at: string
           date_of_birth: string | null
+          emergency_contact_name: string
+          emergency_contact_phone: string
           full_name: string
           gender: string | null
           guardian_email: string
@@ -557,6 +1086,7 @@ export type Database = {
           id: string
           leaving_reason: string
           left_on: string | null
+          medical_notes: string
           parent_name: string
           parent_phone: string
           roll_no: number
@@ -568,9 +1098,12 @@ export type Database = {
           address?: string
           admission_no?: string | null
           admitted_on?: string
+          allergies?: string
           class_id: string
           created_at?: string
           date_of_birth?: string | null
+          emergency_contact_name?: string
+          emergency_contact_phone?: string
           full_name: string
           gender?: string | null
           guardian_email?: string
@@ -579,6 +1112,7 @@ export type Database = {
           id?: string
           leaving_reason?: string
           left_on?: string | null
+          medical_notes?: string
           parent_name?: string
           parent_phone?: string
           roll_no?: number
@@ -590,9 +1124,12 @@ export type Database = {
           address?: string
           admission_no?: string | null
           admitted_on?: string
+          allergies?: string
           class_id?: string
           created_at?: string
           date_of_birth?: string | null
+          emergency_contact_name?: string
+          emergency_contact_phone?: string
           full_name?: string
           gender?: string | null
           guardian_email?: string
@@ -601,6 +1138,7 @@ export type Database = {
           id?: string
           leaving_reason?: string
           left_on?: string | null
+          medical_notes?: string
           parent_name?: string
           parent_phone?: string
           roll_no?: number
@@ -1352,6 +1890,103 @@ export type Database = {
         }[]
       }
       can_read_franchise_dashboard: { Args: { _franchise_id: string }; Returns: boolean }
+      master_schools_list: {
+        Args: { _master_franchise_id: string }
+        Returns: {
+          school_id: string
+          school_code: string
+          school_name: string
+          city: string
+          state: string
+          academic_year: string
+          school_status: string
+          approval_stage: string
+          decline_reason: string
+          franchise_id: string
+          franchise_name: string
+          franchise_status: string
+          student_count: number
+          teacher_count: number
+          principal_count: number
+          principal_names: string | null
+          attendance_today_count: number
+          attendance_today_present: number
+        }[]
+      }
+      master_decide_school_onboarding: {
+        Args: { _school_id: string; _status: string; _decline_reason?: string }
+        Returns: Database["public"]["Tables"]["schools"]["Row"]
+      }
+      master_team_directory: {
+        Args: { _master_franchise_id: string }
+        Returns: {
+          membership_id: string
+          user_id: string
+          role: Database["public"]["Enums"]["app_role"]
+          franchise_id: string
+          school_id: string | null
+          organization_name: string
+          organization_active: boolean
+          full_name: string
+          phone: string
+        }[]
+      }
+      central_network_reports: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          school_id: string
+          school_name: string
+          school_code: string
+          school_status: string
+          academic_year: string
+          franchise_id: string | null
+          franchise_name: string | null
+          master_franchise_id: string | null
+          master_franchise_name: string | null
+          student_count: number
+          class_count: number
+          teacher_count: number
+          principal_count: number
+        }[]
+      }
+      central_decide_school_onboarding: {
+        Args: { _school_id: string; _status: string; _decline_reason?: string }
+        Returns: Database["public"]["Tables"]["schools"]["Row"]
+      }
+      central_users_directory: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          user_id: string
+          email: string
+          full_name: string
+          phone: string
+          invited_at: string | null
+          email_confirmed_at: string | null
+          last_sign_in_at: string | null
+          created_at: string
+        }[]
+      }
+      mark_fee_invoice_paid: {
+        Args: { _invoice_id: string; _payment_mode?: string }
+        Returns: Database["public"]["Tables"]["fee_invoices"]["Row"]
+      }
+      preschool_principal_overview: {
+        Args: { _school_id: string }
+        Returns: {
+          enrolled_children: number
+          present_today: number
+          absent_or_late_today: number
+          total_teachers: number
+          admissions_enquiries: number
+          outstanding_fees_inr: number
+          activities_total_today: number
+          activities_completed_today: number
+          pending_parent_requests: number
+          open_incidents: number
+          pending_parent_updates: number
+          pending_leaves: number
+        }[]
+      }
       update_school_request: {
         Args: {
           _school_id: string
@@ -1523,6 +2158,7 @@ export type Database = {
       app_role:
         | "central_super_admin"
         | "central_ops_admin"
+        | "master_franchise_owner"
         | "franchise_owner"
         | "school_principal"
         | "admissions_staff"
@@ -1662,6 +2298,7 @@ export const Constants = {
       app_role: [
         "central_super_admin",
         "central_ops_admin",
+        "master_franchise_owner",
         "franchise_owner",
         "school_principal",
         "admissions_staff",

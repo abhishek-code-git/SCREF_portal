@@ -6,6 +6,7 @@ import { useSessionUser } from "@/hooks/use-session";
 export type AppRole =
   | "central_super_admin"
   | "central_ops_admin"
+  | "master_franchise_owner"
   | "franchise_owner"
   | "school_principal"
   | "admissions_staff"
@@ -57,6 +58,7 @@ export type OwnedFranchise = {
 };
 
 export function franchiseOwnerScope(membership: Membership): "master" | "franchise" | "school" | null {
+  if (membership.role === "master_franchise_owner") return membership.master_franchise_id ? "master" : null;
   if (membership.role !== "franchise_owner") return null;
   if (membership.master_franchise_id) return "master";
   if (membership.franchise_id) return "franchise";
@@ -66,7 +68,7 @@ export function franchiseOwnerScope(membership: Membership): "master" | "franchi
 
 export function membershipRoleLabel(membership: Membership | undefined): string | undefined {
   if (!membership) return undefined;
-  return membership.role === "franchise_owner" && franchiseOwnerScope(membership) === "master"
+  return (membership.role === "master_franchise_owner" || (membership.role === "franchise_owner" && franchiseOwnerScope(membership) === "master"))
     ? "Master Franchise Owner"
     : ROLE_LABELS[membership.role];
 }
@@ -74,6 +76,7 @@ export function membershipRoleLabel(membership: Membership | undefined): string 
 export const ROLE_LABELS: Record<AppRole, string> = {
   central_super_admin: "Central Super Admin",
   central_ops_admin: "Central Ops Admin",
+  master_franchise_owner: "Master Franchise Owner",
   franchise_owner: "Franchise Owner",
   school_principal: "School Principal",
   admissions_staff: "Admissions Staff",
@@ -95,39 +98,66 @@ const ALL = "*";
 export const ROLE_PAGES: Record<AppRole, string[]> = {
   central_super_admin: [ALL],
   central_ops_admin: [ALL],
+  master_franchise_owner: ["/master", "/franchise", "/support", "/settings"],
   franchise_owner: [ALL],
   school_principal: [
     "/principal",
     "/classes",
     "/students",
     "/students/promote",
+    "/activities",
+    "/development",
+    "/operations",
     "/staff",
     "/attendance",
+    "/attendance/biometric",
     "/exams",
     "/notices",
     "/admissions",
+    "/finance",
+    "/parents",
+    "/transport",
+    "/communication",
+    "/leaves",
     "/reports",
     "/settings",
     "/support",
   ],
-  teacher: ["/teacher", "/teacher/classes", "/teacher/timetable", "/teacher/attendance", "/teacher/homework", "/teacher/marks", "/teacher/notices", "/support", "/settings"],
-  admissions_staff: ["/dashboard", "/admissions", "/students", "/support", "/settings"],
+  teacher: [
+    "/teacher",
+    "/teacher/classes",
+    "/teacher/timetable",
+    "/teacher/attendance",
+    "/teacher/activities",
+    "/teacher/care",
+    "/teacher/development",
+    "/teacher/updates",
+    "/teacher/homework",
+    "/teacher/marks",
+    "/teacher/notices",
+    "/leaves",
+    "/support",
+    "/settings",
+  ],
+  admissions_staff: ["/dashboard", "/admissions", "/students", "/communication", "/support", "/settings"],
   accountant: ["/dashboard", "/finance", "/students", "/reports", "/support", "/settings"],
   transport_manager: ["/dashboard", "/transport", "/students", "/support", "/settings"],
-  parent: ["/support", "/settings"],
-  student: ["/student", "/support", "/settings"],
+  parent: ["/parents", "/leaves", "/support", "/settings"],
+  student: ["/student", "/leaves", "/support", "/settings"],
 };
 
 export function canOpen(role: AppRole | undefined, path: string, membership?: Membership): boolean {
   if (!role) return false;
   if (path === "/master" || path.startsWith("/master/")) {
-    return isCentralRole(role) || (role === "franchise_owner" && franchiseOwnerScope(membership ?? { id: "", school_id: null, master_franchise_id: null, franchise_id: null, role }) === "master");
+    return isCentralRole(role)
+      || role === "master_franchise_owner"
+      || (role === "franchise_owner" && franchiseOwnerScope(membership ?? { id: "", school_id: null, master_franchise_id: null, franchise_id: null, role }) === "master");
   }
   // Network administration is reserved for central roles, even though some
   // leadership roles have broad access to the existing school modules.
   if (path === "/admin" || path.startsWith("/admin/")) return isCentralRole(role);
   if (path === "/franchise" || path.startsWith("/franchise/")) {
-    return role === "franchise_owner" || isCentralRole(role);
+    return role === "franchise_owner" || role === "master_franchise_owner" || isCentralRole(role);
   }
   const pages = ROLE_PAGES[role];
   if (pages.includes(ALL) || pages.includes(path)) return true;
@@ -135,10 +165,12 @@ export function canOpen(role: AppRole | undefined, path: string, membership?: Me
   return false;
 }
 
-export function homeFor(role: AppRole | undefined, membership?: Membership): "/principal" | "/teacher" | "/student" | "/dashboard" | "/franchise/dashboard" | "/master/dashboard" {
+export function homeFor(role: AppRole | undefined, membership?: Membership): "/principal" | "/teacher" | "/student" | "/parents" | "/dashboard" | "/franchise/dashboard" | "/master/dashboard" {
   if (role === "school_principal") return "/principal";
   if (role === "teacher") return "/teacher";
   if (role === "student") return "/student";
+  if (role === "parent") return "/parents";
+  if (role === "master_franchise_owner") return "/master/dashboard";
   if (role === "franchise_owner") return franchiseOwnerScope(membership ?? { id: "", school_id: null, master_franchise_id: null, franchise_id: null, role }) === "master" ? "/master/dashboard" : "/franchise/dashboard";
   return "/dashboard";
 }
@@ -162,7 +194,7 @@ export function useSchoolWritable(schoolId: string | undefined) {
   };
 }
 
-export const LEADERSHIP: AppRole[] = ["central_super_admin", "central_ops_admin", "franchise_owner", "school_principal"];
+export const LEADERSHIP: AppRole[] = ["central_super_admin", "central_ops_admin", "master_franchise_owner", "franchise_owner", "school_principal"];
 
 /**
  * Loads the signed-in user's school memberships and schools straight from the
@@ -214,8 +246,30 @@ export function useSchoolContext() {
     enabled: ready && !!user && franchiseMemberships.length > 0,
     queryFn: async () => {
       const { data, error } = await supabase.rpc("my_franchises");
-      if (error) throw error;
-      return (data ?? []) as OwnedFranchise[];
+      if (!error) return (data ?? []) as OwnedFranchise[];
+      // Graceful fallback if 20261124000003_franchisee_finalization.sql has not been applied yet
+      if (/does not exist|schema cache|could not find/i.test(error.message)) {
+        const fIds = [...new Set(franchiseMemberships.map((m) => m.franchise_id).filter((id): id is string => !!id))];
+        if (!fIds.length) return [];
+        const { data: fallback, error: fbError } = await supabase.from("franchises").select("id,name,status").in("id", fIds);
+        if (fbError) throw fbError;
+        return (fallback ?? []).map((f) => ({
+          id: f.id,
+          name: f.name,
+          code: null,
+          status: f.status,
+          master_name: "",
+          master_status: "active",
+          territory: null,
+          phone: "",
+          email: "",
+          address: "",
+          city: "",
+          state: "",
+          owner_name: "",
+        }));
+      }
+      throw error;
     },
   });
   const myFranchises = useMemo(() => myFranchisesQuery.data ?? [], [myFranchisesQuery.data]);

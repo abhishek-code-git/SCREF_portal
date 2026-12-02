@@ -66,7 +66,8 @@ export function FranchiseSchoolDetailPage() {
   const ctx = useFranchiseScope();
   const { setActiveMembership, setActiveSchool, memberships } = useSchoolContext();
   const schoolId = params.id;
-  const { franchiseId, readOnly, loading: ctxLoading, error: ctxError, schools } = ctx;
+  const { franchiseId, readOnly, preview, loading: ctxLoading, error: ctxError, schools } = ctx;
+  const qPreview = preview ? `?franchiseId=${encodeURIComponent(franchiseId)}` : "";
 
   const school = useMemo(() => schools.find((s) => s.school_id === schoolId) ?? null, [schools, schoolId]);
 
@@ -169,7 +170,7 @@ export function FranchiseSchoolDetailPage() {
     <AppShell title={school?.name ?? "Loading…"} subtitle={school ? `${school.code} · ${[school.city, school.state].filter(Boolean).join(", ") || "Location not set"}` : ""}>
       <div className="space-y-6">
         <div className="flex flex-wrap items-center gap-3">
-          <Button variant="ghost" size="sm" asChild><Link href="/franchise/schools"><ArrowLeft className="mr-1 h-3.5 w-3.5" />Schools</Link></Button>
+          <Button variant="ghost" size="sm" asChild><Link href={`/franchise/schools${qPreview}`}><ArrowLeft className="mr-1 h-3.5 w-3.5" />Schools</Link></Button>
           {school && <Pill tone={statusTone(school.status)}>{statusLabel(school.status)}</Pill>}
           {school?.status === "rejected" && school.decline_reason && <span className="text-sm text-destructive">{school.decline_reason}</span>}
         </div>

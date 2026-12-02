@@ -78,10 +78,11 @@ export function LoginPage() {
       const safePath = requestedPath?.startsWith("/") && !requestedPath.startsWith("//") ? requestedPath : null;
       if (safePath) router.replace(safePath);
       else if (memberships?.some((membership) => membership.role === "central_super_admin" || membership.role === "central_ops_admin")) router.replace("/dashboard");
-      else if (memberships?.some((membership) => membership.role === "franchise_owner" && membership.master_franchise_id)) router.replace("/master/dashboard");
+      else if (memberships?.some((membership) => (membership.role === "master_franchise_owner" || membership.role === "franchise_owner") && membership.master_franchise_id)) router.replace("/master/dashboard");
       else if (memberships?.some((membership) => membership.role === "franchise_owner")) router.replace("/franchise/dashboard");
       else if (memberships?.some((membership) => membership.role === "school_principal")) router.replace("/principal");
       else if (memberships?.some((membership) => membership.role === "teacher")) router.replace("/teacher");
+      else if (memberships?.some((membership) => membership.role === "parent")) router.replace("/parents");
       else if (memberships?.some((membership) => membership.role === "student")) router.replace("/student");
       else router.replace("/dashboard");
     } catch (error) {
