@@ -76,7 +76,7 @@ export async function POST(request: Request) {
     return fail("Only a Central Super Admin can invite Central Admin accounts.", 403);
   }
 
-  const staffRoles = ["teacher", "admissions_staff", "accountant", "transport_manager"] as const;
+  const staffRoles = ["teacher", "admissions_staff", "accountant", "transport_manager", "parent", "student"] as const;
   const isStaffRole = staffRoles.includes(payload.role as typeof staffRoles[number]);
 
   if (!callerIsCentral) {

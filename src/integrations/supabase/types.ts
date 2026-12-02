@@ -522,26 +522,44 @@ export type Database = {
         Row: {
           created_at: string
           id: string
+          invited_by: string | null
+          invited_email: string
+          is_primary: boolean
           parent_user_id: string
           relationship: string
+          revoked_at: string | null
           school_id: string
+          status: string
           student_id: string
+          updated_at: string
         }
         Insert: {
           created_at?: string
           id?: string
+          invited_by?: string | null
+          invited_email?: string
+          is_primary?: boolean
           parent_user_id: string
           relationship?: string
+          revoked_at?: string | null
           school_id: string
+          status?: string
           student_id: string
+          updated_at?: string
         }
         Update: {
           created_at?: string
           id?: string
+          invited_by?: string | null
+          invited_email?: string
+          is_primary?: boolean
           parent_user_id?: string
           relationship?: string
+          revoked_at?: string | null
           school_id?: string
+          status?: string
           student_id?: string
+          updated_at?: string
         }
         Relationships: []
       }
@@ -914,7 +932,43 @@ export type Database = {
       consent_records: {
         Row: { id: string; school_id: string; student_id: string; consent_type: string; title: string; granted: boolean; parent_user_id: string | null; signed_at: string | null; notes: string; created_at: string }
         Insert: { id?: string; school_id: string; student_id: string; consent_type?: string; title: string; granted?: boolean; parent_user_id?: string | null; signed_at?: string | null; notes?: string; created_at?: string }
-        Update: { id?: string; school_id?: string; student_id?: string; consent_type?: string; title: string; granted?: boolean; parent_user_id?: string | null; signed_at?: string | null; notes?: string; created_at?: string }
+        Update: { id?: string; school_id?: string; student_id?: string; consent_type?: string; title?: string; granted?: boolean; parent_user_id?: string | null; signed_at?: string | null; notes?: string; created_at?: string }
+        Relationships: []
+      }
+      parent_teacher_messages: {
+        Row: { id: string; school_id: string; student_id: string; sender_user_id: string; recipient_user_id: string | null; sender_role: string; subject: string; body: string; read_at: string | null; created_at: string }
+        Insert: { id?: string; school_id: string; student_id: string; sender_user_id?: string; recipient_user_id?: string | null; sender_role?: string; subject?: string; body: string; read_at?: string | null; created_at?: string }
+        Update: { id?: string; school_id?: string; student_id?: string; sender_user_id?: string; recipient_user_id?: string | null; sender_role?: string; subject?: string; body?: string; read_at?: string | null; created_at?: string }
+        Relationships: []
+      }
+      school_events: {
+        Row: { id: string; school_id: string; class_id: string | null; title: string; event_type: string; start_date: string; end_date: string; start_time: string; location: string; description: string; audience: string; created_by: string | null; created_at: string }
+        Insert: { id?: string; school_id: string; class_id?: string | null; title: string; event_type?: string; start_date: string; end_date: string; start_time?: string; location?: string; description?: string; audience?: string; created_by?: string | null; created_at?: string }
+        Update: { id?: string; school_id?: string; class_id?: string | null; title?: string; event_type?: string; start_date?: string; end_date?: string; start_time?: string; location?: string; description?: string; audience?: string; created_by?: string | null; created_at?: string }
+        Relationships: []
+      }
+      student_documents: {
+        Row: { id: string; school_id: string; student_id: string; title: string; doc_type: string; storage_path: string; file_name: string; mime_type: string; size_bytes: number; parent_visible: boolean; uploaded_by: string | null; created_at: string }
+        Insert: { id?: string; school_id: string; student_id: string; title: string; doc_type?: string; storage_path?: string; file_name?: string; mime_type?: string; size_bytes?: number; parent_visible?: boolean; uploaded_by?: string | null; created_at?: string }
+        Update: { id?: string; school_id?: string; student_id?: string; title?: string; doc_type?: string; storage_path?: string; file_name?: string; mime_type?: string; size_bytes?: number; parent_visible?: boolean; uploaded_by?: string | null; created_at?: string }
+        Relationships: []
+      }
+      notifications: {
+        Row: { id: string; school_id: string; user_id: string; student_id: string | null; category: string; title: string; body: string; link_path: string; read_at: string | null; created_at: string }
+        Insert: { id?: string; school_id: string; user_id: string; student_id?: string | null; category?: string; title: string; body?: string; link_path?: string; read_at?: string | null; created_at?: string }
+        Update: { id?: string; school_id?: string; user_id?: string; student_id?: string | null; category?: string; title?: string; body?: string; link_path?: string; read_at?: string | null; created_at?: string }
+        Relationships: []
+      }
+      student_learning_activities: {
+        Row: { id: string; school_id: string; class_id: string | null; title: string; activity_type: string; domain: string; instructions: string; payload_json: Record<string, unknown>; is_published: boolean; created_by: string | null; created_at: string }
+        Insert: { id?: string; school_id: string; class_id?: string | null; title: string; activity_type: string; domain?: string; instructions?: string; payload_json?: Record<string, unknown>; is_published?: boolean; created_by?: string | null; created_at?: string }
+        Update: { id?: string; school_id?: string; class_id?: string | null; title?: string; activity_type?: string; domain?: string; instructions?: string; payload_json?: Record<string, unknown>; is_published?: boolean; created_by?: string | null; created_at?: string }
+        Relationships: []
+      }
+      student_activity_progress: {
+        Row: { id: string; school_id: string; student_id: string; activity_id: string; status: string; stars: number; attempts: number; teacher_feedback: string; approved_for_student: boolean; completed_at: string; updated_at: string }
+        Insert: { id?: string; school_id: string; student_id: string; activity_id: string; status?: string; stars?: number; attempts?: number; teacher_feedback?: string; approved_for_student?: boolean; completed_at?: string; updated_at?: string }
+        Update: { id?: string; school_id?: string; student_id?: string; activity_id?: string; status?: string; stars?: number; attempts?: number; teacher_feedback?: string; approved_for_student?: boolean; completed_at?: string; updated_at?: string }
         Relationships: []
       }
       principal_tasks: {

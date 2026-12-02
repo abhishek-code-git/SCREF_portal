@@ -160,12 +160,43 @@ const teacherNav: NavGroup[] = [
   },
 ];
 
+const parentNav: NavGroup[] = [
+  {
+    group: "Parent Portal",
+    items: [
+      { label: "Home", to: "/parent", icon: LayoutDashboard },
+      { label: "My Children", to: "/parent/children", icon: Baby },
+      { label: "Attendance & Pickup", to: "/parent/attendance", icon: ClipboardCheck },
+      { label: "Daily Reports", to: "/parent/reports", icon: BookOpen },
+      { label: "Learning & Development", to: "/parent/development", icon: Sparkles },
+      { label: "Messages", to: "/parent/messages", icon: MessageSquare },
+      { label: "Notices & Calendar", to: "/parent/notices", icon: Calendar },
+      { label: "Documents & Consents", to: "/parent/documents", icon: ClipboardList },
+      { label: "Fees & Invoices", to: "/parent/fees", icon: IndianRupee },
+      { label: "Notifications", to: "/parent/notifications", icon: Bell },
+    ],
+  },
+  {
+    group: "Account",
+    items: [
+      { label: "Support", to: "/support", icon: LifeBuoy },
+      { label: "Settings", to: "/settings", icon: Settings },
+    ],
+  },
+];
+
 const studentNav: NavGroup[] = [
   {
-    group: "Student portal",
+    group: "Preschool Learning",
     items: [
-      { label: "My school", to: "/student", icon: GraduationCap },
-      { label: "Support", to: "/support", icon: LifeBuoy },
+      { label: "Home", to: "/student", icon: Sparkles },
+      { label: "My Activities", to: "/student/activities", icon: Palette },
+      { label: "My Progress", to: "/student/progress", icon: GraduationCap },
+    ],
+  },
+  {
+    group: "Account",
+    items: [
       { label: "Settings", to: "/settings", icon: Settings },
     ],
   },
@@ -192,6 +223,7 @@ const schoolRoutePrefixes = [
   "/admissions",
   "/finance",
   "/parents",
+  "/parent",
   "/transport",
   "/communication",
   "/leaves",
@@ -238,6 +270,8 @@ function NavList({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: (
           : franchiseNav)
       : routeRole === "teacher"
         ? teacherNav
+      : routeRole === "parent"
+        ? parentNav
       : routeRole === "student"
         ? studentNav
       : nav;
@@ -603,6 +637,10 @@ export function AppShell({
           ? mobileItems
           : routeRole === "teacher"
           ? [{ label: "Today", to: "/teacher" as const, icon: LayoutDashboard }, { label: "Classrooms", to: "/teacher/classes" as const, icon: Users }, { label: "Attendance", to: "/teacher/attendance" as const, icon: ClipboardCheck }, { label: "Activities", to: "/teacher/activities" as const, icon: Palette }]
+          : routeRole === "parent"
+          ? [{ label: "Home", to: "/parent" as const, icon: LayoutDashboard }, { label: "Reports", to: "/parent/reports" as const, icon: BookOpen }, { label: "Messages", to: "/parent/messages" as const, icon: MessageSquare }, { label: "Notices", to: "/parent/notices" as const, icon: Calendar }]
+          : routeRole === "student"
+          ? [{ label: "Home", to: "/student" as const, icon: Sparkles }, { label: "Activities", to: "/student/activities" as const, icon: Palette }, { label: "Progress", to: "/student/progress" as const, icon: GraduationCap }]
           : mobileItems
         ).map((item) => {
           const Icon = item.icon;

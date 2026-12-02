@@ -120,6 +120,9 @@ export const ROLE_PAGES: Record<AppRole, string[]> = {
     "/communication",
     "/leaves",
     "/reports",
+    "/student",
+    "/student/activities",
+    "/student/progress",
     "/settings",
     "/support",
   ],
@@ -135,15 +138,33 @@ export const ROLE_PAGES: Record<AppRole, string[]> = {
     "/teacher/homework",
     "/teacher/marks",
     "/teacher/notices",
+    "/student",
+    "/student/activities",
+    "/student/progress",
     "/leaves",
     "/support",
     "/settings",
   ],
-  admissions_staff: ["/dashboard", "/admissions", "/students", "/communication", "/support", "/settings"],
+  admissions_staff: ["/dashboard", "/admissions", "/students", "/parents", "/communication", "/support", "/settings"],
   accountant: ["/dashboard", "/finance", "/students", "/reports", "/support", "/settings"],
   transport_manager: ["/dashboard", "/transport", "/students", "/support", "/settings"],
-  parent: ["/parents", "/leaves", "/support", "/settings"],
-  student: ["/student", "/leaves", "/support", "/settings"],
+  parent: [
+    "/parent",
+    "/parent/children",
+    "/parent/attendance",
+    "/parent/reports",
+    "/parent/development",
+    "/parent/messages",
+    "/parent/notices",
+    "/parent/documents",
+    "/parent/fees",
+    "/parent/notifications",
+    "/parents",
+    "/leaves",
+    "/support",
+    "/settings",
+  ],
+  student: ["/student", "/student/activities", "/student/progress", "/settings"],
 };
 
 export function canOpen(role: AppRole | undefined, path: string, membership?: Membership): boolean {
@@ -165,11 +186,11 @@ export function canOpen(role: AppRole | undefined, path: string, membership?: Me
   return false;
 }
 
-export function homeFor(role: AppRole | undefined, membership?: Membership): "/principal" | "/teacher" | "/student" | "/parents" | "/dashboard" | "/franchise/dashboard" | "/master/dashboard" {
+export function homeFor(role: AppRole | undefined, membership?: Membership): "/principal" | "/teacher" | "/student" | "/parent" | "/dashboard" | "/franchise/dashboard" | "/master/dashboard" {
   if (role === "school_principal") return "/principal";
   if (role === "teacher") return "/teacher";
   if (role === "student") return "/student";
-  if (role === "parent") return "/parents";
+  if (role === "parent") return "/parent";
   if (role === "master_franchise_owner") return "/master/dashboard";
   if (role === "franchise_owner") return franchiseOwnerScope(membership ?? { id: "", school_id: null, master_franchise_id: null, franchise_id: null, role }) === "master" ? "/master/dashboard" : "/franchise/dashboard";
   return "/dashboard";

@@ -14,7 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { LEADERSHIP, useSchoolContext, useSchoolWritable } from "@/hooks/use-school";
 import { supabase } from "@/integrations/supabase/client";
 
-type LinkRow = { id: string; parent_user_id: string; student_id: string; relationship: string };
+type LinkRow = { id: string; parent_user_id: string; student_id: string; relationship: string; status: string; is_primary: boolean; invited_email: string };
 type ReqRow = { id: string; parent_user_id: string; student_id: string | null; category: string; subject: string; message: string; status: string; response: string; created_at: string };
 type StudentRow = { id: string; full_name: string; roll_no: number; parent_name: string; parent_phone: string };
 type DailyUpdateRow = {
@@ -58,6 +58,8 @@ export function ParentsPage() {
   const [replyTarget, setReplyTarget] = useState<ReqRow | null>(null);
   const [replyText, setReplyText] = useState("");
   const [replyStatus, setReplyStatus] = useState("resolved");
+  const [showLinkModal, setShowLinkModal] = useState(false);
+  const [linkForm, setLinkForm] = useState({ student_id: "", full_name: "", email: "", phone: "", relationship: "Mother", is_primary: true });
 
   const studentsQuery = useQuery<StudentRow[], Error>({
     queryKey: ["parent-students", activeSchool?.id, user?.id],
@@ -73,10 +75,51 @@ export function ParentsPage() {
     queryKey: ["parent-links", activeSchool?.id, user?.id],
     enabled: !!activeSchool && !!user,
     queryFn: async () => {
-      const { data, error: e } = await supabase.from("parent_student_links").select("id,parent_user_id,student_id,relationship").eq("school_id", activeSchool!.id);
+      const { data, error: e } = await supabase.from("parent_student_links").select("id,parent_user_id,student_id,relationship,status,is_primary,invited_email").eq("school_id", activeSchool!.id);
       if (e) throw e;
       return (data ?? []) as LinkRow[];
     },
+  });
+
+  const linkGuardianMut = useMutation({
+    mutationFn: async () => {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      const res = await fetch("/api/parents/link", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify(linkForm),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? "Unable to link guardian.");
+      return json as { message?: string };
+    },
+    onSuccess: async (res) => {
+      toast.success(res.message ?? "Guardian linked.");
+      setShowLinkModal(false);
+      setLinkForm({ student_id: "", full_name: "", email: "", phone: "", relationship: "Mother", is_primary: true });
+      await queryClient.invalidateQueries({ queryKey: ["parent-links", activeSchool?.id, user?.id] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const toggleLinkMut = useMutation({
+    mutationFn: async ({ linkId, action }: { linkId: string; action: "revoke" | "reactivate" }) => {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      const res = await fetch("/api/parents/link", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ link_id: linkId, action }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? "Unable to update guardian access.");
+    },
+    onSuccess: async () => {
+      toast.success("Guardian access updated.");
+      await queryClient.invalidateQueries({ queryKey: ["parent-links", activeSchool?.id, user?.id] });
+    },
+    onError: (e: Error) => toast.error(e.message),
   });
 
   const requestsQuery = useQuery<ReqRow[], Error>({
@@ -210,7 +253,13 @@ export function ParentsPage() {
     <AppShell
       title={isParent ? "Parent Portal" : "Parents & Requests"}
       subtitle={`${activeSchool.name}`}
-      actions={isParent && isWritable ? <Button size="sm" onClick={() => setShowNewReq(true)}><Plus className="mr-1 h-4 w-4" />New request</Button> : undefined}
+      actions={
+        isParent && isWritable ? (
+          <Button size="sm" onClick={() => setShowNewReq(true)}><Plus className="mr-1 h-4 w-4" />New request</Button>
+        ) : isLeader && isWritable ? (
+          <Button size="sm" onClick={() => setShowLinkModal(true)}><Plus className="mr-1 h-4 w-4" />Invite &amp; link guardian</Button>
+        ) : undefined
+      }
     >
       <div className="space-y-6">
         {!isWritable && <ReadOnlyBanner visible />}
@@ -270,6 +319,38 @@ export function ParentsPage() {
             )}
           </Panel>
         </div>
+
+        {isLeader && (
+          <Panel title="Guardian Account Links" subtitle="Invite parents/guardians and manage active or revoked child access">
+            {linksQuery.isPending ? <p className="text-sm text-muted-foreground">Loading…</p> : links.length === 0 ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">No guardian accounts linked yet. Click &ldquo;Invite &amp; link guardian&rdquo; to connect a family.</p>
+            ) : (
+              <div className="divide-y divide-border">
+                {links.map((l) => (
+                  <div key={l.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+                    <div>
+                      <p className="font-medium">{studentNameById.get(l.student_id) ?? "Child"} · <span className="text-xs font-normal text-muted-foreground">{l.relationship}{l.is_primary ? " (Primary)" : ""}</span></p>
+                      <p className="text-xs text-muted-foreground">{l.invited_email || l.parent_user_id}</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Pill tone={l.status === "active" ? "navy" : "red"}>{l.status}</Pill>
+                      {isWritable && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={toggleLinkMut.isPending}
+                          onClick={() => toggleLinkMut.mutate({ linkId: l.id, action: l.status === "active" ? "revoke" : "reactivate" })}
+                        >
+                          {l.status === "active" ? "Revoke" : "Reactivate"}
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Panel>
+        )}
 
         {isLeader && (
           <Panel
@@ -363,6 +444,37 @@ export function ParentsPage() {
           </div>
         )}
       </div>
+
+      <Dialog open={showLinkModal} onOpenChange={setShowLinkModal}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Invite &amp; link guardian to child</DialogTitle></DialogHeader>
+          <div className="grid gap-3">
+            <div className="space-y-1">
+              <Label>Child</Label>
+              <select value={linkForm.student_id} onChange={(e) => setLinkForm({ ...linkForm, student_id: e.target.value })} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
+                <option value="">Select child…</option>
+                {students.map((s) => <option key={s.id} value={s.id}>{s.full_name} (Roll {s.roll_no})</option>)}
+              </select>
+            </div>
+            <div className="space-y-1"><Label>Guardian full name</Label><Input value={linkForm.full_name} onChange={(e) => setLinkForm({ ...linkForm, full_name: e.target.value })} /></div>
+            <div className="space-y-1"><Label>Guardian email</Label><Input type="email" value={linkForm.email} onChange={(e) => setLinkForm({ ...linkForm, email: e.target.value })} /></div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1"><Label>Phone (optional)</Label><Input value={linkForm.phone} onChange={(e) => setLinkForm({ ...linkForm, phone: e.target.value })} /></div>
+              <div className="space-y-1"><Label>Relationship</Label><Input value={linkForm.relationship} onChange={(e) => setLinkForm({ ...linkForm, relationship: e.target.value })} /></div>
+            </div>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={linkForm.is_primary} onChange={(e) => setLinkForm({ ...linkForm, is_primary: e.target.checked })} />
+              Primary guardian
+            </label>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowLinkModal(false)}>Cancel</Button>
+            <Button disabled={linkGuardianMut.isPending || !linkForm.student_id || !linkForm.full_name.trim() || !linkForm.email.trim()} onClick={() => linkGuardianMut.mutate()}>
+              {linkGuardianMut.isPending ? "Linking…" : "Invite & Link"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={showNewReq} onOpenChange={setShowNewReq}>
         <DialogContent>
